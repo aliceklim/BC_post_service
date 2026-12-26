@@ -65,6 +65,7 @@ public class PostService {
     @Transactional
     public PostDto publishPost(long postId) {
         Post post = findPostBy(postId);
+        postValidator.validateCurrentUserIsAuthor(post);
 
         if (post.isPublished() || (post.getScheduledAt() != null
                 && post.getScheduledAt().isBefore(LocalDateTime.now()))) {
@@ -87,6 +88,7 @@ public class PostService {
     public PostDto updatePost(PostDto updatePost) {
         long postId = updatePost.getId();
         Post post = findPostBy(postId);
+        postValidator.validateCurrentUserIsAuthor(post);
         postValidator.validateAuthorUpdate(post, updatePost);
         LocalDateTime updateScheduleAt = updatePost.getScheduledAt();
 
@@ -116,6 +118,7 @@ public class PostService {
     @Transactional
     public PostDto softDeletePost(Long postId) {
         Post post = findPostBy(postId);
+        postValidator.validateCurrentUserIsAuthor(post);
         if (post.isDeleted()) {
             throw new AlreadyDeletedException(String.format("PostID: %d has been already deleted", postId));
         }

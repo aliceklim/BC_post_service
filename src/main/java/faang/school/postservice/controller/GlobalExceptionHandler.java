@@ -1,5 +1,6 @@
 package faang.school.postservice.controller;
 
+import faang.school.postservice.exception.ActionNotPermittedException;
 import faang.school.postservice.exception.DataValidationException;
 import faang.school.postservice.exception.EntityNotFoundException;
 import faang.school.postservice.exception.ErrorResponse;
@@ -24,6 +25,13 @@ public class GlobalExceptionHandler {
     public ErrorResponse handleEntityNotFoundException(EntityNotFoundException e) {
         log.error("Entity not found error", e);
         return new ErrorResponse("Entity not found",e.getMessage());
+    }
+
+    @ExceptionHandler(ActionNotPermittedException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ErrorResponse handleActionNotPermittedException(ActionNotPermittedException e) {
+        log.warn("Action not permitted: {}", e.getMessage());
+        return new ErrorResponse("Forbidden", e.getMessage());
     }
 
     @ExceptionHandler(RuntimeException.class)

@@ -2,6 +2,7 @@ package faang.school.postservice.service;
 
 import faang.school.postservice.dto.post.PostDto;
 import faang.school.postservice.dto.user.UserDto;
+import faang.school.postservice.exception.ActionNotPermittedException;
 import faang.school.postservice.exception.AlreadyDeletedException;
 import faang.school.postservice.exception.AlreadyPostedException;
 import faang.school.postservice.exception.EntityNotFoundException;
@@ -29,6 +30,7 @@ import java.util.UUID;
 
 import static org.junit.Assert.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -293,5 +295,20 @@ class PostServiceTest {
         when(postRepository.findById(postId)).thenReturn(Optional.of(post));
 
         assertThrows(NotPublishedPostException.class, () -> postService.getPostById(postId));
+    }
+
+    @Test
+    void onlyAuthorCanChangePostTest() {
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post));
+        doThrow(new ActionNotPermittedException("Only author can perform this action"))
+                .when(postValidator).validateCurrentUserIsAuthor(post);
+
+        assertThrows(ActionNotPermittedException.class, () -> postService.updatePost(updatePostDto));
+        assertThrows(ActionNotPermittedException.class, () -> postService.publishPost(postId));
+        assertThrows(ActionNotPermittedException.class, () -> postService.softDeletePost(postId));
+
+        assertEquals(content, post.getContent());
+        assertFalse(post.isPublished());
+        assertFalse(post.isDeleted());
     }
 }

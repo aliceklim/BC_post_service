@@ -1,5 +1,7 @@
 package faang.school.postservice.validator;
 
+import faang.school.postservice.config.context.UserContext;
+import faang.school.postservice.exception.ActionNotPermittedException;
 import faang.school.postservice.client.ProjectServiceClient;
 import faang.school.postservice.client.UserServiceClient;
 import faang.school.postservice.dto.post.PostDto;
@@ -19,6 +21,7 @@ public class PostValidator {
 
     private final UserServiceClient userService;
     private final ProjectServiceClient projectService;
+    private final UserContext userContext;
 
     public void validateData(PostDto postDto) {
         UUID userId = postDto.getAuthorId();
@@ -28,9 +31,23 @@ public class PostValidator {
             throw new SamePostAuthorException("The author of the post cannot be both a user and a project");
         }
         if (userId != null) {
+            validateCurrentUserIs(userId);
             validateUserId(userId);
         } else {
             validateProjectId(projectId);
+        }
+    }
+
+    /** Posts of projects have no author, so this check doesn't cover them. */
+    public void validateCurrentUserIsAuthor(Post post) {
+        if (post.getAuthorId() != null) {
+            validateCurrentUserIs(post.getAuthorId());
+        }
+    }
+
+    private void validateCurrentUserIs(UUID authorId) {
+        if (!authorId.equals(userContext.getUserId())) {
+            throw new ActionNotPermittedException("Only author can perform this action");
         }
     }
 
