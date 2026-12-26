@@ -5,12 +5,14 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.UUID;
+
 @Data
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor
 public class LikeEventDto {
-    private Long authorId;
-    private Long receiverId;
+    private UUID authorId;
+    private UUID receiverId;
     private Long postId;
 }

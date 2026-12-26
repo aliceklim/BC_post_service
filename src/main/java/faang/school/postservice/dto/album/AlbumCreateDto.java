@@ -10,6 +10,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -23,7 +24,7 @@ public class AlbumCreateDto {
     @Size(max = 4096, message = "Description must be less than 4096 characters")
     private String description;
     @NotNull
-    private Long authorId;
+    private UUID authorId;
     private AlbumVisibility visibility;
-    private List<Long> usersWithAccessIds;
+    private List<UUID> usersWithAccessIds;
 }

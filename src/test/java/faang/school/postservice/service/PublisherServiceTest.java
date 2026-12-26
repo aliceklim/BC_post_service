@@ -13,6 +13,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.mockito.Mockito.*;
+import java.util.UUID;
 
 @ExtendWith(MockitoExtension.class)
 public class PublisherServiceTest {
@@ -30,7 +31,7 @@ public class PublisherServiceTest {
     void initPost() {
         post = Post.builder()
                 .id(1L)
-                .authorId(2L)
+                .authorId(new UUID(0L, 2L))
                 .build();
     }
 

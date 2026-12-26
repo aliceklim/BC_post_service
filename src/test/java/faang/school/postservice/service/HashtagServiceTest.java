@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 @ExtendWith(MockitoExtension.class)
 class HashtagServiceTest {
@@ -45,7 +46,7 @@ class HashtagServiceTest {
     private HashtagDto hashtagDto;
     private final Long POST_ID = 10L;
     private final Long HASHTAG_ID = 20L;
-    private final Long USER_ID = 30L;
+    private final UUID USER_ID = new UUID(0L, 30L);
     private final String CONTENT = "#tag";
     private Set<HashtagDto> hashtagDtos = new HashSet<>();
     private Set<Hashtag> hashtags = new HashSet<>();

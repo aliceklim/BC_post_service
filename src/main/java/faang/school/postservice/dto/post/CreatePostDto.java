@@ -9,6 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -19,7 +20,7 @@ public class CreatePostDto {
     @Size(min = 1, max = 4096, message = "Content should be at least 1 symbol long and max 4096 symbols")
     private String content;
     @NotNull
-    private Long authorId;
+    private UUID authorId;
 
     private Long projectId;
 }

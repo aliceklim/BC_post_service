@@ -12,6 +12,7 @@ import org.springframework.data.redis.core.RedisHash;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @AllArgsConstructor
 @Data
@@ -21,7 +22,7 @@ public class RedisPostDto implements Serializable {
     @Id
     private Long id;
     private String content;
-    private Long authorId;
+    private UUID authorId;
     private Long postViews;
     private RedisUserDto userDto;
     private Long postLikes;

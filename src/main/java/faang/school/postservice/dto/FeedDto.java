@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @AllArgsConstructor
@@ -14,6 +15,6 @@ import java.util.List;
 @Builder
 public class FeedDto {
 
-    private long requesterId;
+    private UUID requesterId;
     private List<RedisPostDto> dtos;
 }

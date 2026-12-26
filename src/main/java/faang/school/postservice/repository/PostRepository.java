@@ -12,11 +12,12 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 public interface PostRepository extends CrudRepository<Post, Long> {
 
-    List<Post> findByAuthorId(long authorId);
+    List<Post> findByAuthorId(UUID authorId);
 
     List<Post> findByProjectId(long projectId);
 
@@ -24,7 +25,7 @@ public interface PostRepository extends CrudRepository<Post, Long> {
     List<Post> findByProjectIdWithLikes(long projectId);
 
     @Query("SELECT p FROM Post p LEFT JOIN FETCH p.likes WHERE p.authorId = :authorId")
-    List<Post> findByAuthorIdWithLikes(long authorId);
+    List<Post> findByAuthorIdWithLikes(UUID authorId);
 
     @Query("SELECT p FROM Post p WHERE p.published = false AND p.deleted = false AND p.scheduledAt <= CURRENT_TIMESTAMP")
     List<Post> findReadyToPublish();
@@ -45,18 +46,18 @@ public interface PostRepository extends CrudRepository<Post, Long> {
 
     @Query("SELECT p FROM Post p WHERE p.authorId IN (:followeesIds) AND p.published = true AND p.deleted = false " +
             "ORDER BY p.publishedAt DESC LIMIT :limit")
-    List<Post> findSortedPostsByAuthorIdsAndLimit(@Param("followeesIds") List<Long> followeesIds,
+    List<Post> findSortedPostsByAuthorIdsAndLimit(@Param("followeesIds") List<UUID> followeesIds,
                                                   @Param("limit") long limit);
 
     @Query("SELECT p FROM Post p WHERE p.authorId IN (:followeesIds) AND p.id NOT IN (:postIds) AND p.published = true " +
             "AND p.deleted = false ORDER BY p.publishedAt DESC LIMIT :limit")
-    List<Post> findSortedPostsByAuthorIdsNotInPostIdsLimit(@Param("followeesIds") List<Long> followeesIds,
+    List<Post> findSortedPostsByAuthorIdsNotInPostIdsLimit(@Param("followeesIds") List<UUID> followeesIds,
                                                            @Param("postIds") List<Long> postIds,
                                                            @Param("limit") long limit);
 
     @Query("SELECT p FROM Post p WHERE p.authorId IN (:followees) AND p.deleted = false " +
             "AND p.publishedAt < :lastPostDate ORDER BY p.publishedAt DESC LIMIT :limit")
-    List<Post> findSortedPostsFromPostDateAndAuthorsLimit(@Param("followees") List<Long> followees,
+    List<Post> findSortedPostsFromPostDateAndAuthorsLimit(@Param("followees") List<UUID> followees,
                                                           @Param("lastPostDate") LocalDateTime lastPostDate,
                                                           @Param("limit") int limit);
 

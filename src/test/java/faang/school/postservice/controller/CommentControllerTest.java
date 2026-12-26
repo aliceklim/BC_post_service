@@ -22,6 +22,7 @@ import static org.junit.Assert.assertEquals;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import java.util.UUID;
 
 @ExtendWith(SpringExtension.class)
 @EnableSpringDataWebSupport
@@ -38,8 +39,8 @@ public class CommentControllerTest {
     private CommentDto newCommentDto;
     private Long commentId = 1L;
     private Long postId = 2L;
-    private Long authorId = 1L;
-    private Long userId= 1L;
+    private UUID authorId = new UUID(0L, 1L);
+    private UUID userId= new UUID(0L, 1L);
     private MockMvc mockMvc;
     private MvcResult mvcResult;
     private String actualResponseBody;

@@ -13,6 +13,7 @@ import org.springframework.data.redis.listener.ChannelTopic;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import java.util.UUID;
 
 @ExtendWith(MockitoExtension.class)
 public class RedisPostViewEventPublisherTest {
@@ -29,7 +30,7 @@ public class RedisPostViewEventPublisherTest {
     void publishTest() {
         PostEventDto dto = PostEventDto.builder()
                 .postId(1L)
-                .authorId(2L)
+                .authorId(new UUID(0L, 2L))
                 .build();
         when(channelTopic.getTopic()).thenReturn("post_channel");
 

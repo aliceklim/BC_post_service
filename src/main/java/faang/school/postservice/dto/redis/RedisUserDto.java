@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @AllArgsConstructor
@@ -13,11 +14,13 @@ import java.util.List;
 @Builder
 public class RedisUserDto {
 
-    private Long userId;
+    private UUID userId;
     private String username;
+    private String name;
+    private String surname;
     private String email;
     private String phone;
     private String city;
-    private List<Long> followerIds;
-    private List<Long> followeeIds;
+    private List<UUID> followerIds;
+    private List<UUID> followeeIds;
 }

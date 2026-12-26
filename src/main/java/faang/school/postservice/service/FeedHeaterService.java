@@ -16,6 +16,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -55,10 +56,10 @@ public class FeedHeaterService {
     }
 
     private void processUserFeed(UserDto userDto) {
-        long userId = userDto.getId();
+        UUID userId = userDto.getId();
 
         redisCacheService.updateOrCacheUser(userDto);
-        List<Long> followeeIds = userDto.getFolloweeIds();
+        List<UUID> followeeIds = userDto.getFolloweeIds();
 
         if (!followeeIds.isEmpty()) {
             log.info("UserID {} has {} followees. Retrieving posts for user feed", userId, followeeIds.size());
@@ -71,7 +72,7 @@ public class FeedHeaterService {
         log.warn("No followees found for userID: {}. Unable to retrieve posts for user feed.", userId);
     }
 
-    private void updateOrCacheAndPublishPostsToEvent(long userId, List<Post> posts) {
+    private void updateOrCacheAndPublishPostsToEvent(UUID userId, List<Post> posts) {
         List<RedisPost> redisPosts = posts.stream()
                 .map(redisCacheService::updateOrCachePost)
                 .toList();
@@ -84,7 +85,7 @@ public class FeedHeaterService {
                 });
     }
 
-    private HeatFeedEvent buildHeatEvent(long userId, PostPair postPair) {
+    private HeatFeedEvent buildHeatEvent(UUID userId, PostPair postPair) {
         return HeatFeedEvent.builder()
                 .userId(userId)
                 .postPair(postPair)

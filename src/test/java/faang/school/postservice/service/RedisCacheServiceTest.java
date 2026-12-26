@@ -1,6 +1,7 @@
 package faang.school.postservice.service;
 
 import faang.school.postservice.client.UserServiceClient;
+import faang.school.postservice.config.context.UserContext;
 import faang.school.postservice.dto.user.UserDto;
 import faang.school.postservice.mapper.redis.*;
 import faang.school.postservice.model.Post;
@@ -18,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.RedisKeyValueTemplate;
 import java.util.Collections;
 import java.util.Optional;
+import java.util.UUID;
 import static org.junit.Assert.assertEquals;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,6 +41,8 @@ class RedisCacheServiceTest {
     private RedisKeyValueTemplate redisKeyValueTemplate;
     @Mock
     private UserServiceClient userServiceClient;
+    @Mock
+    private UserContext userContext;
     @InjectMocks
     private RedisCacheService redisCacheService;
 
@@ -54,9 +58,9 @@ class RedisCacheServiceTest {
     private RedisPost redisPost;
     private RedisPost expectedPost;
 
-    private final Long userId = 1L;
+    private final UUID userId = new UUID(0L, 1L);
     private final Long postId = 1L;
-    private final Long postAuthorId = 1L;
+    private final UUID postAuthorId = new UUID(0L, 1L);
     private final String postContent = "Post Content";
     private final String updatedPostContent = "Updated Post Content";
     private final String username = "Yevhenii";
@@ -120,6 +124,7 @@ class RedisCacheServiceTest {
 
     @Test
     void findAndCacheRedisUserTest() {
+        when(userContext.getUserId()).thenReturn(userId);
         when(userServiceClient.getUser(userId, userId)).thenReturn(userDto);
         when(redisUserRepository.save(redisUser)).thenReturn(redisUser);
 

@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.text.MessageFormat;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -98,7 +99,7 @@ public class CommentService {
 
     private void publishCommentCreationEvent(Comment comment) {
         long commentId = comment.getId();
-        long authorId = comment.getAuthorId();
+        UUID authorId = comment.getAuthorId();
         long postId = comment.getPost().getId();
 
         CommentEventDto commentEventDto = CommentEventDto.builder()
@@ -113,7 +114,7 @@ public class CommentService {
 
     private void publishKafkaCommentEvent(Comment comment, EventAction eventAction) {
         long postId = comment.getPost().getId();
-        long authorId = comment.getAuthorId();
+        UUID authorId = comment.getAuthorId();
 
         CommentPostEvent event = CommentPostEvent.builder()
                 .postId(postId)

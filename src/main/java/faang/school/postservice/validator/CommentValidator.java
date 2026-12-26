@@ -10,6 +10,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.util.Objects;
+import java.util.UUID;
+
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -19,27 +22,27 @@ public class CommentValidator {
     private final CommentRepository commentRepository;
     private final UserContext userContext;
 
-    public void validateNewComment(Long commentId, Long postId, Long currentUserId, Long authorId){
+    public void validateNewComment(Long commentId, Long postId, UUID currentUserId, UUID authorId){
         validateIdIsNull(commentId);
         validatePostExists(postId);
         validateCommentAuthor(currentUserId, authorId);
         validateUserExist(authorId);
     }
 
-    public void validateExistingComment(Long commentId, Long postId, Long currentUserId, Long authorId){
+    public void validateExistingComment(Long commentId, Long postId, UUID currentUserId, UUID authorId){
         validateIdIsNotNull(commentId);
         validatePostExists(postId);
         validateCommentAuthor(currentUserId, authorId);
         validateUserExist(authorId);
     }
 
-    public void validateUserExist(Long userId) {
+    public void validateUserExist(UUID userId) {
         try {
             userServiceClient.getUser(userContext.getUserId(), userId);
 
             log.info("User validated successfully with ID: {}", userId);
         } catch (FeignException e) {
-            throw new DataNotFoundException(String.format("User with id=%d doesn't exist", userId));
+            throw new DataNotFoundException(String.format("User with id=%s doesn't exist", userId));
         }
     }
 
@@ -55,8 +58,8 @@ public class CommentValidator {
         }
     }
 
-    public void validateCommentAuthor(Long currentUserId, Long authorId){
-        if (currentUserId != authorId){
+    public void validateCommentAuthor(UUID currentUserId, UUID authorId){
+        if (!Objects.equals(currentUserId, authorId)){
             throw new ActionNotPermittedException("Only author can perform this action");
         }
     }

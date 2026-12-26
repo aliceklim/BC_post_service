@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.Assert.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -58,12 +59,12 @@ class PostServiceTest {
     private LocalDateTime currentTime;
     private LocalDateTime scheduledAt;
     private LocalDateTime updatedScheduledAt;
-    private final Long authorId = 1L;
+    private final UUID authorId = new UUID(0L, 1L);
     private final Long projectId = 1L;
     private final Long postId = 1L;
     private final Long secondPostId = 2L;
-    private final Long firstFollowerId = 10L;
-    private final Long secondFollowerId = 20L;
+    private final UUID firstFollowerId = new UUID(0L, 10L);
+    private final UUID secondFollowerId = new UUID(0L, 20L);
     private final String content = "Content";
     private final String updatedContent = "UpdatedContent";
 
@@ -293,4 +294,14 @@ class PostServiceTest {
 
         assertThrows(NotPublishedPostException.class, () -> postService.getPostById(postId));
     }
- }
+
+    @Test
+    void findSortedPostsWithoutUsedPostIdsTest() {
+        List<UUID> authorIds = List.of(authorId);
+        when(postRepository.findSortedPostsByAuthorIdsAndLimit(authorIds, 20)).thenReturn(twoPostsList);
+
+        List<Post> result = postService.findSortedPostsByAuthorIdsNotInPostIdsLimit(authorIds, List.of(), 20);
+
+        assertEquals(twoPostsList, result);
+    }
+}

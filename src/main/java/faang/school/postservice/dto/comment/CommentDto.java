@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Builder
 @Data
@@ -20,7 +21,7 @@ public class CommentDto {
     @Size(min = 1, max = 4096, message = "Content should be at least 1 symbol long and max 4096 symbols")
     private String content;
     @NotNull(message = "AuthorId can't be empty")
-    private Long authorId;
+    private UUID authorId;
     private Long likesNum;
     @NotNull(message = "PostId can't be empty")
     private Long postId;

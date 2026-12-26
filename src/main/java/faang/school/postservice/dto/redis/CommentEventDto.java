@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Data
 @NoArgsConstructor
@@ -14,7 +15,7 @@ import java.time.LocalDateTime;
 public class CommentEventDto {
 
     private long commentId;
-    private long authorId;
+    private UUID authorId;
     private long postId;
     private LocalDateTime createdAt;
 }

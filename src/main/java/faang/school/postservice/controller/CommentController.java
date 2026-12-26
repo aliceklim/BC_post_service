@@ -16,6 +16,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.UUID;
+
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/comments")
@@ -33,7 +35,7 @@ public class CommentController {
             description = "Creates a comment for a post"
     )
     @Parameter(description = "Receives a commentDto")
-    public CommentDto createComment(@RequestHeader("x-user-id")Long currentUserId,
+    public CommentDto createComment(@RequestHeader("x-user-id")UUID currentUserId,
                                     @Valid @RequestBody CommentDto commentDto) {
         log.info("Endpoint <createComment>, uri='/comments/new' was called");
         commentValidator.validateNewComment(
@@ -49,7 +51,7 @@ public class CommentController {
             description = "Updates an existing comment"
     )
     @Parameter(description = "Receives a commentDto to update existing comment")
-    public CommentDto updateComment(@RequestHeader("x-user-id")Long currentUserId,
+    public CommentDto updateComment(@RequestHeader("x-user-id")UUID currentUserId,
                                     @Valid @RequestBody CommentDto commentDto) {
         log.info("Endpoint <updateComment>, uri='/comments/edit' was called");
         commentValidator.validateExistingComment(
@@ -65,7 +67,7 @@ public class CommentController {
             description = "Deletes a comment by id"
     )
     @Parameter(description = "Receives a commentId to be deleted")
-    public void deleteComment(@RequestHeader("x-user-id")Long currentUserId,
+    public void deleteComment(@RequestHeader("x-user-id")UUID currentUserId,
                               @PathVariable Long commentId) {
         log.info("Endpoint <deleteComment>, uri='/comments/{}' was called", commentId);
         userContext.setUserId(currentUserId);
@@ -77,7 +79,7 @@ public class CommentController {
     @Operation(
             summary = "Gets a list of comments for postId")
     @Parameter(description = "Receives a postId to search for its comments, return a page of 20 comments")
-    public Page<CommentDto> getCommentsByPost(@RequestHeader("x-user-id")Long currentUserId,
+    public Page<CommentDto> getCommentsByPost(@RequestHeader("x-user-id")UUID currentUserId,
                                               @PathVariable @NotNull Long postId,
                                               @PageableDefault(size = 20) Pageable pageable) {
         log.info("Endpoint <getCommentsForPost>, uri='/comments/{}' was called", postId);

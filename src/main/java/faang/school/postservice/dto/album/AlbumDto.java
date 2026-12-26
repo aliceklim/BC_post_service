@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -18,7 +19,7 @@ public class AlbumDto extends AlbumDtoResponse {
     private Long id;
     private String title;
     private String description;
-    private Long authorId;
+    private UUID authorId;
     private List<Long> postsId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

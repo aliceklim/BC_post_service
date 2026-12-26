@@ -20,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Optional;
+import java.util.UUID;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -39,12 +40,12 @@ public class CommentValidatorTest {
     private UserContext userContext;
     @InjectMocks
     private CommentValidator commentValidator;
-    private Long userId;
+    private UUID userId;
     private Long postId;
     private Long commentId;
-    private Long currentUser;
+    private UUID currentUser;
     private UserDto userDto;
-    private String dataNotFoundExceptionExceptionText = "User with id=%d doesn't exist";
+    private String dataNotFoundExceptionExceptionText = "User with id=%s doesn't exist";
     private String nullInvalidIdExceptionText = "ID must be null for publishing a comment";
     private String notNullInvalidIdExceptionText = "ID mustn't be null for editing a comment";
     private String actionNotPermittedExceptionText = "Only author can perform this action";
@@ -54,10 +55,10 @@ public class CommentValidatorTest {
 
     @BeforeEach
     void setUp(){
-        userId = 1l;
+        userId = new UUID(0L, 1L);
         commentId = 5L;
         postId = 3L;
-        currentUser = 2L;
+        currentUser = new UUID(0L, 2L);
         userDto = UserDto.builder().id(userId).build();
     }
 
@@ -71,7 +72,8 @@ public class CommentValidatorTest {
 
     @Test
     void validateUserExistsExceptionTest(){
-        doThrow(FeignException.class).when(userServiceClient).getUser(anyLong(), anyLong());
+        Mockito.when(userContext.getUserId()).thenReturn(userId);
+        doThrow(FeignException.class).when(userServiceClient).getUser(userId, userId);
 
         DataNotFoundException exception = assertThrows(DataNotFoundException.class,
                 () -> commentValidator.validateUserExist(userId));
@@ -85,13 +87,13 @@ public class CommentValidatorTest {
     @Test
     void validateIdIsNullExceptionTest(){
         InvalidIdException exception = assertThrows(InvalidIdException.class,
-                () -> commentValidator.validateIdIsNull(userId));
+                () -> commentValidator.validateIdIsNull(commentId));
 
         assertEquals(nullInvalidIdExceptionText, exception.getMessage());
     }
     @Test
     void validateIdIsNotNullTest(){
-        assertDoesNotThrow(() -> commentValidator.validateIdIsNotNull(userId));
+        assertDoesNotThrow(() -> commentValidator.validateIdIsNotNull(commentId));
     }
 
     @Test
@@ -105,6 +107,13 @@ public class CommentValidatorTest {
     @Test
     void validateCommentAuthorTest(){
         assertDoesNotThrow(() -> commentValidator.validateCommentAuthor(currentUser, currentUser));
+    }
+
+    @Test
+    void validateCommentAuthorEqualIdsInDifferentObjectsTest(){
+        UUID sameId = UUID.fromString(currentUser.toString());
+
+        assertDoesNotThrow(() -> commentValidator.validateCommentAuthor(currentUser, sameId));
     }
 
     @Test

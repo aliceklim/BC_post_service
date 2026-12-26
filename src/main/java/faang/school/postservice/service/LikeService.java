@@ -8,6 +8,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.UUID;
+
 @Service
 @RequiredArgsConstructor
 public class LikeService {
@@ -15,7 +17,7 @@ public class LikeService {
     private final LikeEventPublisher likeEventPublisher;
 
     @Transactional
-    public LikeDto likePost(LikeDto likeDto, Long currentUserId) {
+    public LikeDto likePost(LikeDto likeDto, UUID currentUserId) {
         PostDto currentPost = postService.getPostById(likeDto.getPostId());
         LikeEventDto like = new LikeEventDto(likeDto.getUserId(),currentPost.getAuthorId(),likeDto.getPostId());
         likeEventPublisher.publish(like);

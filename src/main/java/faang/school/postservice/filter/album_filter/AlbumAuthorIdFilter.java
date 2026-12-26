@@ -16,6 +16,6 @@ public class AlbumAuthorIdFilter implements AlbumFilter {
 
     @Override
     public Stream<Album> apply(Stream<Album> albums, AlbumFilterDto albumFilterDto) {
-        return albums.filter(album -> album.getAuthorId() == albumFilterDto.getAuthorId());
+        return albums.filter(album -> album.getAuthorId().equals(albumFilterDto.getAuthorId()));
     }
 }

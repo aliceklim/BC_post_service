@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -22,7 +23,7 @@ public class Ad {
     private Post post;
 
     @JoinColumn(name = "buyer_id", nullable = false)
-    private long buyerId;
+    private UUID buyerId;
 
     @Column(name = "appearances_left", nullable = false)
     private long appearancesLeft;

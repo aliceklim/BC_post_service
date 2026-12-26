@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @NoArgsConstructor
@@ -17,9 +18,9 @@ import java.util.List;
 public class PostEventDto implements Serializable {
 
     private Long postId;
-    private Long authorId;
+    private UUID authorId;
     private Long projectId;
-    private Long userId;
+    private UUID userId;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime viewTime;
 }
