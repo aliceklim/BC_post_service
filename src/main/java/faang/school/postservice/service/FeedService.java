@@ -344,72 +344,34 @@ public class FeedService {
 
     @Transactional
     private FeedDto getFirstPostsFromFeed(UUID userId) {
-        log.info("Getting first {} posts for UserID {}", responseFeedSize, userId);
-
-        Optional<RedisFeed> optionalRedisFeed = redisFeedRepository.findById(userId);
-
-        if (optionalRedisFeed.isPresent()) {
-            LinkedHashSet<PostPair> postPairs = optionalRedisFeed.get().getPosts();
-
-            log.info("Redis Feed exists in Redis, UserID {}, has {} posts in feed", userId, postPairs.size());
-            List<Long> postIds = postPairs.stream()
-                    .map(PostPair::postId)
-                    .collect(Collectors.toList());
-
-            List<RedisPost> redisPosts = postService.findRedisPostsByAndCacheThemIfNotExist(postIds);
-
-            int amountOfPosts = redisPosts.size();
-            log.info("Found {} posts for UserID: {}", amountOfPosts, userId);
-
-            if (amountOfPosts < responseFeedSize) {
-                log.warn("Current amount of posts in the feed are less then needed. " +
-                        "Current amount: {}. Required amount: {}.", amountOfPosts, responseFeedSize);
-
-                List<RedisPost> missingPosts = findMissingPostsAndCacheThem(postIds, userId, amountOfPosts);
-                redisPosts.addAll(missingPosts);
-
-                int amountOfMissingPosts = missingPosts.size();
-                int required = responseFeedSize - (amountOfPosts + amountOfMissingPosts);
-                log.info("Added {} missing posts to user feed. Current post count: {}. Additional posts required: {}",
-                        amountOfMissingPosts, redisPosts.size(), required);
-            }
-            List<Long> postViewIds = redisPosts.stream()
-                    .map(RedisPost::getPostId)
-                    .toList();
-
-            postService.publishPostViewEventToKafka(postViewIds);
-
-            redisPosts.sort(Comparator.comparing(RedisPost::getPublishedAt).reversed());
-
-            List<RedisPostDto> feedData = mapRedisPostToRedisPostDto(redisPosts);
-            return buildFeedDto(userId, feedData);
-        }
-
-        log.warn("No user feed found in Redis for UserID: {}. Building a new feed.", userId);
-
+        // Always read from the database, so that new posts, follows and unfollows show up at once.
+        // The IDs are saved in Redis for loading the next pages.
+        log.info("Building the feed for UserID {}", userId);
         UserDto userDto = redisCacheService.findUserBy(userId);
         redisCacheService.updateOrCacheUser(userDto);
 
         List<UUID> followeeIds = userDto.getFolloweeIds();
-
         if (followeeIds == null || followeeIds.isEmpty()) {
-            log.warn("UserID {} has no followers. Building an empty News Feed", userId);
-
+            log.info("UserID {} doesn't follow anyone. Building an empty News Feed", userId);
             saveFeed(buildEmptyFeed(userId));
-
             return buildEmptyFeedDto(userId);
         }
+
         List<Post> sortedPosts = postService.findSortedPostsByAuthorIdsLimit(followeeIds, maxFeedInRedis);
-        log.info("Found {} posts for the new UserFeedID: {}", sortedPosts.size(), userId);
+        log.info("Found {} posts for the UserFeedID: {}", sortedPosts.size(), userId);
 
-        List<RedisPost> redisPosts = mapAndUpdateOrCachePostInRedis(sortedPosts);
-        List<RedisPostDto> feedData = mapRedisPostToRedisPostDto(redisPosts);
+        LinkedHashSet<PostPair> postPairs = sortedPosts.stream()
+                .map(post -> new PostPair(post.getId(), post.getPublishedAt()))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        saveFeed(buildFeed(userId, postPairs));
 
-        buildAndSaveFeed(userId, redisPosts);
+        List<Post> firstPosts = sortedPosts.stream()
+                .limit(responseFeedSize)
+                .toList();
+        postService.publishPostViewEventToKafka(firstPosts.stream().map(Post::getId).toList());
 
-        return buildFeedDto(userId, feedData);
+        return buildFeedDto(userId, mapRedisPostToRedisPostDto(mapAndUpdateOrCachePostInRedis(firstPosts)));
     }
-
 
     @Transactional
     private FeedDto getFeedAfterPostId(Long postId, UUID userId) {
@@ -446,14 +408,6 @@ public class FeedService {
                         .map(postService::findRedisPostAndCacheIfNotExist)
                         .collect(Collectors.toList());
 
-                int amountOfPosts = responseList.size();
-
-                if (amountOfPosts < responseFeedSize) {
-                    log.warn("Insufficient number of posts for the UserFeedID {}. Found {}, but {} are required",
-                            userId, amountOfPosts, responseFeedSize);
-                    List<RedisPost> remainingPosts = findRemainingPosts(postIds, userId);
-                    responseList.addAll(remainingPosts);
-                }
                 responseList.sort(Comparator.comparing(RedisPost::getPublishedAt).reversed());
 
                 return buildFeedDto(userId, mapRedisPostToRedisPostDto(responseList));
@@ -464,28 +418,6 @@ public class FeedService {
         }
         log.warn("Redis Feed doesn't exist in Redis for UserID {}. Building feed from database", userId);
         return buildFeedFromDatabaseFromPostBy(postId, userId, maxFeedInRedis);
-    }
-
-    @Transactional
-    private List<RedisPost> findMissingPostsAndCacheThem(List<Long> usedPostIds, UUID userId, int currentPostsForFeed) {
-        int requiredResponseAmount = responseFeedSize - currentPostsForFeed;
-        int requiredAmountInFeed = maxFeedInRedis - currentPostsForFeed;
-
-        log.info("Searching for missing Posts. Required amount: {}", requiredResponseAmount);
-        UserDto userDto = redisCacheService.findUserBy(userId);
-        redisCacheService.updateOrCacheUser(userDto);
-
-        List<UUID> followees = userDto.getFolloweeIds();
-
-        List<Post> posts = postService.findSortedPostsByAuthorIdsNotInPostIdsLimit(followees, usedPostIds, requiredAmountInFeed);
-
-        log.info("Found {} posts from User followees. Required: {}.", posts.size(), requiredAmountInFeed);
-        posts.forEach(redisCacheService::updateOrCachePost);
-
-        return posts.stream()
-                .limit(requiredAmountInFeed)
-                .map(redisCacheService::mapPostToRedisPostAndSetDefaultVersion)
-                .collect(Collectors.toList());
     }
 
     private FeedDto buildFeedFromDatabaseFromPostBy(Long postId, UUID userId, int requiredAmount) {
@@ -523,25 +455,6 @@ public class FeedService {
                 .collect(Collectors.toList()));
 
         return buildFeedDto(userId, feedData);
-    }
-
-    private List<RedisPost> findRemainingPosts(List<Long> usedPostIds, UUID userId) {
-        int requiredAmount = responseFeedSize - usedPostIds.size();
-
-        log.info("Searching for the remaining posts for UserID {}. Required amount {}", userId, requiredAmount);
-        List<UUID> followeeIds = redisCacheService.findOrCacheRedisUser(userId)
-                .getFolloweeIds();
-
-        List<Post> posts = postService.findSortedPostsByAuthorIdsNotInPostIdsLimit(followeeIds, usedPostIds, requiredAmount);
-
-        log.info("Found {} posts based on user's subscriptions", posts.size());
-        List<Long> postViewIds = posts.stream()
-                .map(Post::getId)
-                .toList();
-
-        postService.publishPostViewEventToKafka(postViewIds);
-
-        return mapAndUpdateOrCachePostInRedis(posts);
     }
 
     private void findAndCachePost(long postId) {

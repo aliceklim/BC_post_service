@@ -49,12 +49,6 @@ public interface PostRepository extends CrudRepository<Post, Long> {
     List<Post> findSortedPostsByAuthorIdsAndLimit(@Param("followeesIds") List<UUID> followeesIds,
                                                   @Param("limit") long limit);
 
-    @Query("SELECT p FROM Post p WHERE p.authorId IN (:followeesIds) AND p.id NOT IN (:postIds) AND p.published = true " +
-            "AND p.deleted = false ORDER BY p.publishedAt DESC LIMIT :limit")
-    List<Post> findSortedPostsByAuthorIdsNotInPostIdsLimit(@Param("followeesIds") List<UUID> followeesIds,
-                                                           @Param("postIds") List<Long> postIds,
-                                                           @Param("limit") long limit);
-
     @Query("SELECT p FROM Post p WHERE p.authorId IN (:followees) AND p.deleted = false " +
             "AND p.publishedAt < :lastPostDate ORDER BY p.publishedAt DESC LIMIT :limit")
     List<Post> findSortedPostsFromPostDateAndAuthorsLimit(@Param("followees") List<UUID> followees,

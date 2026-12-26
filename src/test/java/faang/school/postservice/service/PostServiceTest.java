@@ -294,14 +294,4 @@ class PostServiceTest {
 
         assertThrows(NotPublishedPostException.class, () -> postService.getPostById(postId));
     }
-
-    @Test
-    void findSortedPostsWithoutUsedPostIdsTest() {
-        List<UUID> authorIds = List.of(authorId);
-        when(postRepository.findSortedPostsByAuthorIdsAndLimit(authorIds, 20)).thenReturn(twoPostsList);
-
-        List<Post> result = postService.findSortedPostsByAuthorIdsNotInPostIdsLimit(authorIds, List.of(), 20);
-
-        assertEquals(twoPostsList, result);
-    }
 }

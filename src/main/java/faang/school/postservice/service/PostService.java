@@ -392,12 +392,6 @@ public class PostService {
         postRepository.incrementPostViewByPostId(postId);
     }
 
-    public List<RedisPost> findRedisPostsByAndCacheThemIfNotExist(List<Long> postIds) {
-        return postIds.stream()
-                .map(this::findRedisPostAndCacheIfNotExist)
-                .collect(Collectors.toList());
-    }
-
     @Transactional
     public RedisPost findRedisPostAndCacheIfNotExist(long postId) {
         return redisCacheService.findRedisPostBy(postId)
@@ -416,16 +410,6 @@ public class PostService {
     @Transactional
     public List<Post> findSortedPostsByAuthorIdsLimit(List<UUID> authorIds, long requiredAmount) {
         return postRepository.findSortedPostsByAuthorIdsAndLimit(authorIds, requiredAmount);
-    }
-
-    @Transactional
-    public List<Post> findSortedPostsByAuthorIdsNotInPostIdsLimit(List<UUID> authorIds, List<Long> usedPostIds,
-                                                                  int amount) {
-        // "NOT IN" with an empty list matches nothing in SQL, so use the query without it
-        if (usedPostIds.isEmpty()) {
-            return postRepository.findSortedPostsByAuthorIdsAndLimit(authorIds, amount);
-        }
-        return postRepository.findSortedPostsByAuthorIdsNotInPostIdsLimit(authorIds, usedPostIds, amount);
     }
 
     @Transactional
