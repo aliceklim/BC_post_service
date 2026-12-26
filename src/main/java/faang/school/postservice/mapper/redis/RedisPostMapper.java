@@ -19,6 +19,7 @@ public interface RedisPostMapper {
     @Mapping(target = "postViews", source = "views")
     RedisPost toRedisPost(Post post);
 
+    @Mapping(target = "id", source = "postId")
     @Mapping(target = "comments", source = "commentsDto")
     RedisPostDto toRedisPostDto(RedisPost post);
 
