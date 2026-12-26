@@ -4,10 +4,11 @@ import faang.school.postservice.dto.PostPair;
 import lombok.Builder;
 
 import java.util.List;
+import java.util.UUID;
 
 @Builder
 public record PostEvent(
         PostPair postPair,
-        List<Long> followersIds,
+        List<UUID> followersIds,
         EventAction eventAction) {
 }

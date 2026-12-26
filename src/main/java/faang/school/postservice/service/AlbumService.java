@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 @Service
@@ -122,7 +123,7 @@ public class AlbumService {
     }
 
     private void validateAlbumOwned(Album album) {
-        if (userContext.getUserId() != album.getAuthorId()) {
+        if (!Objects.equals(album.getAuthorId(), userContext.getUserId())) {
             throw new DataValidationException("You are not author of this album");
         }
     }
@@ -147,26 +148,26 @@ public class AlbumService {
     }
 
     private Album visibilityFiltration(Album album) {
-        long userId = userContext.getUserId();
+        UUID userId = userContext.getUserId();
         AlbumVisibility visibility = album.getVisibility();
-        long authorId = album.getAuthorId();
+        UUID authorId = album.getAuthorId();
 
         if (visibility.equals(AlbumVisibility.ONLY_AUTHOR)) {
-            if (authorId != userId) {
+            if (!Objects.equals(authorId, userId)) {
                 album = null;
             }
         }
 
         if (visibility.equals(AlbumVisibility.ONLY_SUBSCRIBERS)) {
-            List<Long> followerIds = userServiceClient.getUserInternal(authorId).getFollowerIds();
-            if (!followerIds.contains(userId) && authorId != userId) {
+            List<UUID> followerIds = userServiceClient.getUserInternal(authorId).getFollowerIds();
+            if (!followerIds.contains(userId) && !Objects.equals(authorId, userId)) {
                 album = null;
             }
         }
 
         if (visibility.equals(AlbumVisibility.ONLY_SELECTED_BY_AUTHOR)) {
-            List<Long> usersWithAccessIds = album.getUsersWithAccessIds();
-            if (!usersWithAccessIds.contains(userId) && authorId != userId) {
+            List<UUID> usersWithAccessIds = album.getUsersWithAccessIds();
+            if (!usersWithAccessIds.contains(userId) && !Objects.equals(authorId, userId)) {
                 album = null;
             }
         }
@@ -175,10 +176,10 @@ public class AlbumService {
     }
 
     private AlbumDtoResponse processAlbumToDto(Album album) {
-        long userId = userContext.getUserId();
+        UUID userId = userContext.getUserId();
         AlbumDtoResponse albumDtoResponse;
 
-        if (album.getAuthorId() == userId) {
+        if (Objects.equals(album.getAuthorId(), userId)) {
             albumDtoResponse = albumMapper.toAuthorAlbumDto(album);
         } else {
             albumDtoResponse = albumMapper.toAlbumDto(album);

@@ -2,16 +2,18 @@ package faang.school.postservice.config.context;
 
 import org.springframework.stereotype.Component;
 
+import java.util.UUID;
+
 @Component
 public class UserContext {
 
-    private final ThreadLocal<Long> userIdHolder = new ThreadLocal<>();
+    private final ThreadLocal<UUID> userIdHolder = new ThreadLocal<>();
 
-    public void setUserId(long userId) {
+    public void setUserId(UUID userId) {
         userIdHolder.set(userId);
     }
 
-    public Long getUserId() {
+    public UUID getUserId() {
         return userIdHolder.get();
     }
 

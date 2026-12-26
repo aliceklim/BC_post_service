@@ -13,3 +13,5 @@ databaseChangeLog:
       file: db/changelog/changeset/post_V006__create_hashtag.sql
   - include:
       file: db/changelog/changeset/post_V007__comment_and_post_altered.sql
+  - include:
+      file: db/changelog/changeset/post_V008__user_ids_to_uuid.sql

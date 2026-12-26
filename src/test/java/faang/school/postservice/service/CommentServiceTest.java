@@ -31,6 +31,7 @@ import java.time.Month;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -65,7 +66,7 @@ public class CommentServiceTest {
     private CommentPostEvent commentPostEvent;
     private UserDto userDto;
     private Post post;
-    private final Long authorId = 1L;
+    private final UUID authorId = new UUID(0L, 1L);
     private final Long postId = 1L;
     private final Long commentId = 1L;
     private final LocalDateTime currentTime = LocalDateTime.now();

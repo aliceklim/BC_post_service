@@ -10,6 +10,7 @@ import org.springframework.data.redis.core.RedisHash;
 
 import java.io.Serializable;
 import java.util.List;
+import java.util.UUID;
 
 @AllArgsConstructor
 @NoArgsConstructor
@@ -19,14 +20,16 @@ import java.util.List;
 public class RedisUser implements Serializable {
 
     @Id
-    private Long userId;
+    private UUID userId;
     private String username;
+    private String name;
+    private String surname;
     private String email;
     private String phone;
     private String city;
     private String smallFileId;
-    private List<Long> followerIds;
-    private List<Long> followeeIds;
+    private List<UUID> followerIds;
+    private List<UUID> followeeIds;
     @Version
     private int version;
 

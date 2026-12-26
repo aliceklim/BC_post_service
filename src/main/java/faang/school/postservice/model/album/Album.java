@@ -11,6 +11,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -31,7 +32,7 @@ public class Album {
     private String description;
 
     @Column(name = "author_id", nullable = false)
-    private long authorId;
+    private UUID authorId;
 
     @ManyToMany
     @JoinTable(name = "post_album", joinColumns = @JoinColumn(name = "album_id"), inverseJoinColumns = @JoinColumn(name = "post_id"))
@@ -55,7 +56,7 @@ public class Album {
     @ElementCollection
     @CollectionTable(name = "user_album_access", joinColumns = @JoinColumn(name = "album_id"))
     @Column(name = "user_id")
-    private List<Long> usersWithAccessIds;
+    private List<UUID> usersWithAccessIds;
 
     public void addPost(Post post) {
         posts.add(post);

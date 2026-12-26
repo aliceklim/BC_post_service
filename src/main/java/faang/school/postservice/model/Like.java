@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Data
 @NoArgsConstructor
@@ -22,7 +23,7 @@ public class Like {
     private long id;
 
     @Column(name="user_id", nullable = false)
-    private Long userId;
+    private UUID userId;
 
     @ManyToOne
     @JoinColumn(name = "comment_id")

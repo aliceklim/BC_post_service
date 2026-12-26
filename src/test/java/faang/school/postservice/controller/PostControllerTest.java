@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.http.MediaType;
 import java.util.List;
+import java.util.UUID;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.mockito.Mockito.*;
@@ -39,10 +40,11 @@ public class PostControllerTest {
     private PostDto postDto;
     private String postContent = "some content for test";
     private Long postId = 1L;
-    private Long userId = 1L;
+    private UUID userId = new UUID(0L, 1L);
     private Long projectId = 1L;
     private ArgumentCaptor<PostDto> postDtoCaptor;
     private ArgumentCaptor<Long> idCaptor;
+    private ArgumentCaptor<UUID> userIdCaptor;
     private MvcResult mvcResult;
     private String actualResponseBody;
 
@@ -50,6 +52,7 @@ public class PostControllerTest {
     void setUp() {
         postDtoCaptor = ArgumentCaptor.forClass(PostDto.class);
         idCaptor = ArgumentCaptor.forClass(Long.class);
+        userIdCaptor = ArgumentCaptor.forClass(UUID.class);
         mockMvc = MockMvcBuilders.standaloneSetup(postController).build();
         objectMapper = new ObjectMapper();
         incorrectPostDto = PostDto.builder()
@@ -58,7 +61,7 @@ public class PostControllerTest {
         postDto = PostDto.builder()
                 .id(postId)
                 .content(postContent)
-                .authorId(postId)
+                .authorId(userId)
                 .build();
     }
 
@@ -218,8 +221,8 @@ public class PostControllerTest {
 
     @Test
     void getUserDraftsTest() throws Exception{
-        postDto.setAuthorId(1l);
-        when(postService.getUserDrafts(1L)).thenReturn(List.of(postDto));
+        postDto.setAuthorId(new UUID(0L, 1L));
+        when(postService.getUserDrafts(new UUID(0L, 1L))).thenReturn(List.of(postDto));
         mvcResult = mockMvc.perform(get("/api/v1/posts/drafts/users/{id}", userId)
                 .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON))
@@ -228,8 +231,8 @@ public class PostControllerTest {
 
         actualResponseBody = mvcResult.getResponse().getContentAsString();
 
-        verify(postService, times(1)).getUserDrafts(idCaptor.capture());
-        assertEquals(userId, idCaptor.getValue());
+        verify(postService, times(1)).getUserDrafts(userIdCaptor.capture());
+        assertEquals(userId, userIdCaptor.getValue());
         assertThat(actualResponseBody).isEqualToIgnoringWhitespace(objectMapper.writeValueAsString(List.of(postDto)));
     }
 
@@ -252,8 +255,8 @@ public class PostControllerTest {
 
     @Test
     void getAllPostsByAuthorIdTest() throws Exception{
-        postDto.setAuthorId(1L);
-        when(postService.getAllPostsByAuthorId(1L)).thenReturn(List.of(postDto));
+        postDto.setAuthorId(new UUID(0L, 1L));
+        when(postService.getAllPostsByAuthorId(new UUID(0L, 1L))).thenReturn(List.of(postDto));
         mvcResult = mockMvc.perform(get("/api/v1/posts/author/{userId}/all", userId)
                         .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON))
@@ -262,8 +265,8 @@ public class PostControllerTest {
 
         actualResponseBody = mvcResult.getResponse().getContentAsString();
 
-        verify(postService, times(1)).getAllPostsByAuthorId(idCaptor.capture());
-        assertEquals(userId, idCaptor.getValue());
+        verify(postService, times(1)).getAllPostsByAuthorId(userIdCaptor.capture());
+        assertEquals(userId, userIdCaptor.getValue());
         assertThat(actualResponseBody).isEqualToIgnoringWhitespace(objectMapper.writeValueAsString(List.of(postDto)));
     }
 
@@ -287,9 +290,9 @@ public class PostControllerTest {
 
     @Test
     void getAllPostsByAuthorIdAndPublishedTest() throws Exception{
-        postDto.setAuthorId(1L);
+        postDto.setAuthorId(new UUID(0L, 1L));
         postDto.setPublished(true);
-        when(postService.getAllPostsByAuthorIdAndPublished(1L)).thenReturn(List.of(postDto));
+        when(postService.getAllPostsByAuthorIdAndPublished(new UUID(0L, 1L))).thenReturn(List.of(postDto));
         mvcResult = mockMvc.perform(get("/api/v1/posts/all/author/{userId}/published", userId)
                         .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON))
@@ -298,8 +301,8 @@ public class PostControllerTest {
 
         actualResponseBody = mvcResult.getResponse().getContentAsString();
 
-        verify(postService, times(1)).getAllPostsByAuthorIdAndPublished(idCaptor.capture());
-        assertEquals(userId, idCaptor.getValue());
+        verify(postService, times(1)).getAllPostsByAuthorIdAndPublished(userIdCaptor.capture());
+        assertEquals(userId, userIdCaptor.getValue());
         assertThat(actualResponseBody).isEqualToIgnoringWhitespace(objectMapper.writeValueAsString(List.of(postDto)));
 
     }

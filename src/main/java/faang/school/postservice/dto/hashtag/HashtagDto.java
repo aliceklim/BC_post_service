@@ -7,6 +7,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NonNull;
 
+import java.util.UUID;
+
 @Builder
 @Data
 public class HashtagDto {
@@ -18,5 +20,5 @@ public class HashtagDto {
     @Pattern(regexp ="^#\\S+$")
     private String content;
     @Min(1)
-    private Long authorId;
+    private UUID authorId;
 }

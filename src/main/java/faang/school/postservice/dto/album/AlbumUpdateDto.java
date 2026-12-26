@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -18,9 +19,9 @@ public class AlbumUpdateDto {
     private String title;
     private String description;
     @NotNull
-    private Long authorId;
+    private UUID authorId;
     private List<Long> postsId;
     private AlbumVisibility visibility;
-    private List<Long> usersWithAccessIds;
+    private List<UUID> usersWithAccessIds;
     private LocalDateTime updatedAt;
 }

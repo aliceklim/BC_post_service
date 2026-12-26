@@ -61,14 +61,14 @@ public class FeedService {
     }
 
     @Retryable(retryFor = OptimisticLockingFailureException.class, maxAttempts = 3, backoff = @Backoff(1000))
-    public RedisFeed updateFeed(long userId, RedisFeed redisFeed) {
+    public RedisFeed updateFeed(UUID userId, RedisFeed redisFeed) {
         RedisFeed updatedFeed = redisKeyValueTemplate.update(userId, redisFeed);
         log.info("UserFeedID {} has been successfully updated", userId);
         return updatedFeed;
     }
 
     public FeedDto getUserFeedBy(Long postId) {
-        Long userId = userContext.getUserId();
+        UUID userId = userContext.getUserId();
 
         if (userId == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "UserID is missing");
@@ -78,7 +78,7 @@ public class FeedService {
     }
 
     @Async("feedTaskExecutor")
-    public void saveSinglePostToFeed(long userId, PostPair postPair) {
+    public void saveSinglePostToFeed(UUID userId, PostPair postPair) {
         redisFeedRepository.findById(userId)
                 .ifPresentOrElse(
                         redisFeed -> {
@@ -111,7 +111,7 @@ public class FeedService {
                 );
     }
 
-    public void deleteSinglePostInFeed(List<Long> userIds, long postId) {
+    public void deleteSinglePostInFeed(List<UUID> userIds, long postId) {
         userIds.forEach(userId -> {
             redisFeedRepository.findById(userId)
                     .ifPresent(redisFeed -> {
@@ -343,7 +343,7 @@ public class FeedService {
     }
 
     @Transactional
-    private FeedDto getFirstPostsFromFeed(Long userId) {
+    private FeedDto getFirstPostsFromFeed(UUID userId) {
         log.info("Getting first {} posts for UserID {}", responseFeedSize, userId);
 
         Optional<RedisFeed> optionalRedisFeed = redisFeedRepository.findById(userId);
@@ -390,7 +390,7 @@ public class FeedService {
         UserDto userDto = redisCacheService.findUserBy(userId);
         redisCacheService.updateOrCacheUser(userDto);
 
-        List<Long> followeeIds = userDto.getFolloweeIds();
+        List<UUID> followeeIds = userDto.getFolloweeIds();
 
         if (followeeIds == null || followeeIds.isEmpty()) {
             log.warn("UserID {} has no followers. Building an empty News Feed", userId);
@@ -412,7 +412,7 @@ public class FeedService {
 
 
     @Transactional
-    private FeedDto getFeedAfterPostId(Long postId, Long userId) {
+    private FeedDto getFeedAfterPostId(Long postId, UUID userId) {
         log.info("Getting feed after PostID {} for UserID {}", postId, userId);
 
         Optional<RedisFeed> optionalFeed = redisFeedRepository.findById(userId);
@@ -467,7 +467,7 @@ public class FeedService {
     }
 
     @Transactional
-    private List<RedisPost> findMissingPostsAndCacheThem(List<Long> usedPostIds, long userId, int currentPostsForFeed) {
+    private List<RedisPost> findMissingPostsAndCacheThem(List<Long> usedPostIds, UUID userId, int currentPostsForFeed) {
         int requiredResponseAmount = responseFeedSize - currentPostsForFeed;
         int requiredAmountInFeed = maxFeedInRedis - currentPostsForFeed;
 
@@ -475,7 +475,7 @@ public class FeedService {
         UserDto userDto = redisCacheService.findUserBy(userId);
         redisCacheService.updateOrCacheUser(userDto);
 
-        List<Long> followees = userDto.getFolloweeIds();
+        List<UUID> followees = userDto.getFolloweeIds();
 
         List<Post> posts = postService.findSortedPostsByAuthorIdsNotInPostIdsLimit(followees, usedPostIds, requiredAmountInFeed);
 
@@ -488,11 +488,11 @@ public class FeedService {
                 .collect(Collectors.toList());
     }
 
-    private FeedDto buildFeedFromDatabaseFromPostBy(Long postId, Long userId, int requiredAmount) {
+    private FeedDto buildFeedFromDatabaseFromPostBy(Long postId, UUID userId, int requiredAmount) {
         UserDto userDto = redisCacheService.findUserBy(userId);
         redisCacheService.updateOrCacheUser(userDto);
 
-        List<Long> followees = userDto.getFolloweeIds();
+        List<UUID> followees = userDto.getFolloweeIds();
 
         if (followees == null || followees.isEmpty()) {
             log.warn("UserID {} has no followers. Creating an empty feed.", userId);
@@ -525,11 +525,11 @@ public class FeedService {
         return buildFeedDto(userId, feedData);
     }
 
-    private List<RedisPost> findRemainingPosts(List<Long> usedPostIds, long userId) {
+    private List<RedisPost> findRemainingPosts(List<Long> usedPostIds, UUID userId) {
         int requiredAmount = responseFeedSize - usedPostIds.size();
 
         log.info("Searching for the remaining posts for UserID {}. Required amount {}", userId, requiredAmount);
-        List<Long> followeeIds = redisCacheService.findOrCacheRedisUser(userId)
+        List<UUID> followeeIds = redisCacheService.findOrCacheRedisUser(userId)
                 .getFolloweeIds();
 
         List<Post> posts = postService.findSortedPostsByAuthorIdsNotInPostIdsLimit(followeeIds, usedPostIds, requiredAmount);
@@ -555,7 +555,7 @@ public class FeedService {
                 );
     }
 
-    private RedisFeed buildEmptyFeed(long userId) {
+    private RedisFeed buildEmptyFeed(UUID userId) {
         return RedisFeed.builder()
                 .userId(userId)
                 .posts(new LinkedHashSet<>())
@@ -563,14 +563,14 @@ public class FeedService {
     }
 
 
-    private RedisFeed buildFeed(long userId, LinkedHashSet<PostPair> postPairs) {
+    private RedisFeed buildFeed(UUID userId, LinkedHashSet<PostPair> postPairs) {
         return RedisFeed.builder()
                 .userId(userId)
                 .posts(postPairs)
                 .build();
     }
 
-    private void buildAndSaveFeed(long userId, List<RedisPost> redisPosts) {
+    private void buildAndSaveFeed(UUID userId, List<RedisPost> redisPosts) {
         LinkedHashSet<PostPair> postPairs = redisPosts.stream()
                 .map(redisPostMapper::toPostPair)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
@@ -578,14 +578,14 @@ public class FeedService {
         saveFeed(buildFeed(userId, postPairs));
     }
 
-    private FeedDto buildFeedDto(long userId, List<RedisPostDto> postsDto) {
+    private FeedDto buildFeedDto(UUID userId, List<RedisPostDto> postsDto) {
         return FeedDto.builder()
                 .requesterId(userId)
                 .dtos(postsDto)
                 .build();
     }
 
-    private FeedDto buildEmptyFeedDto(long userId) {
+    private FeedDto buildEmptyFeedDto(UUID userId) {
         return FeedDto.builder()
                 .requesterId(userId)
                 .dtos(Collections.emptyList())

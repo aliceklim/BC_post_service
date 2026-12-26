@@ -12,6 +12,7 @@ import org.springframework.data.redis.core.RedisHash;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @AllArgsConstructor
 @NoArgsConstructor
@@ -23,7 +24,7 @@ public class RedisPost implements Serializable {
     @Id
     private Long postId;
     private String content;
-    private Long authorId;
+    private UUID authorId;
     private Long postViews;
     private Long postLikes;
     private List<RedisCommentDto> commentsDto;

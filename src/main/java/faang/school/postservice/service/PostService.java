@@ -146,7 +146,7 @@ public class PostService {
         return postMapper.toDto(post);
     }
 
-    public List<PostDto> getUserDrafts(Long userId) {
+    public List<PostDto> getUserDrafts(UUID userId) {
         postValidator.validateUserId(userId);
 
         List<PostDto> userDrafts = postRepository.findByAuthorId(userId).stream()
@@ -173,7 +173,7 @@ public class PostService {
     }
 
     @Transactional(readOnly = true)
-    public List<PostDto> getAllPostsByAuthorId(Long authorId) {
+    public List<PostDto> getAllPostsByAuthorId(UUID authorId) {
         postValidator.validateUserId(authorId);
 
         List<Post> userPosts = postRepository.findByAuthorIdWithLikes(authorId).stream()
@@ -210,7 +210,7 @@ public class PostService {
     }
 
     @Transactional(readOnly = true)
-    public List<PostDto> getAllPostsByAuthorIdAndPublished(Long authorId) {
+    public List<PostDto> getAllPostsByAuthorIdAndPublished(UUID authorId) {
         List<Post> userPosts = postRepository.findByAuthorId(authorId).stream()
                 .filter(post -> !post.isDeleted() && post.isPublished())
                 .sorted(Comparator.comparing(Post::getCreatedAt).reversed())
@@ -281,12 +281,12 @@ public class PostService {
 
     private void publishPostDeleteEventToKafka(Post post) {
         long postId = post.getId();
-        long authorId = post.getAuthorId();
+        UUID authorId = post.getAuthorId();
 
         UserDto userDto = redisCacheService.findUserBy(authorId);
         redisCacheService.updateOrCacheUser(userDto);
 
-        List<Long> followerIds = userDto.getFollowerIds();
+        List<UUID> followerIds = userDto.getFollowerIds();
         PostPair postPair = buildPostPair(postId, post.getPublishedAt());
 
         if (followerIds != null && !followerIds.isEmpty()) {
@@ -313,7 +313,7 @@ public class PostService {
 
     private void savePostAndAuthorToRedisAndSendEventToKafka(Post post) {
         long postId = post.getId();
-        long authorId = post.getAuthorId();
+        UUID authorId = post.getAuthorId();
 
         UserDto userDto = redisCacheService.findUserBy(authorId);
         redisCacheService.updateOrCacheUser(userDto);
@@ -321,17 +321,17 @@ public class PostService {
         RedisPost redisPost = redisCacheService.mapPostToRedisPostAndSetDefaultVersion(post);
         redisCacheService.saveRedisPost(redisPost);
 
-        List<Long> followerIds = userDto.getFollowerIds();
+        List<UUID> followerIds = userDto.getFollowerIds();
         PostPair postPair = buildPostPair(postId, post.getPublishedAt());
 
         publishPostPublishOrDeleteEventToKafka(followerIds, postPair, EventAction.CREATE);
     }
 
-    private void publishPostPublishOrDeleteEventToKafka(List<Long> followersIds, PostPair postPair, EventAction eventAction) {
+    private void publishPostPublishOrDeleteEventToKafka(List<UUID> followersIds, PostPair postPair, EventAction eventAction) {
         threadPoolTaskExecutor.execute(() -> {
             for (int i = 0; i < followersIds.size(); i += batchSize) {
                 int endIndex = Math.min(i + batchSize, followersIds.size());
-                List<Long> sublist = followersIds.subList(i, endIndex);
+                List<UUID> sublist = followersIds.subList(i, endIndex);
 
                 PostEvent event = buildPostEvent(sublist, postPair, eventAction);
 
@@ -359,7 +359,7 @@ public class PostService {
                 .build();
     }
 
-    private PostEvent buildPostEvent(List<Long> followerIds, PostPair postPair, EventAction eventAction) {
+    private PostEvent buildPostEvent(List<UUID> followerIds, PostPair postPair, EventAction eventAction) {
         return PostEvent.builder()
                 .postPair(postPair)
                 .followersIds(followerIds)
@@ -414,18 +414,22 @@ public class PostService {
     }
 
     @Transactional
-    public List<Post> findSortedPostsByAuthorIdsLimit(List<Long> authorIds, long requiredAmount) {
+    public List<Post> findSortedPostsByAuthorIdsLimit(List<UUID> authorIds, long requiredAmount) {
         return postRepository.findSortedPostsByAuthorIdsAndLimit(authorIds, requiredAmount);
     }
 
     @Transactional
-    public List<Post> findSortedPostsByAuthorIdsNotInPostIdsLimit(List<Long> authorIds, List<Long> usedPostIds,
+    public List<Post> findSortedPostsByAuthorIdsNotInPostIdsLimit(List<UUID> authorIds, List<Long> usedPostIds,
                                                                   int amount) {
+        // "NOT IN" with an empty list matches nothing in SQL, so use the query without it
+        if (usedPostIds.isEmpty()) {
+            return postRepository.findSortedPostsByAuthorIdsAndLimit(authorIds, amount);
+        }
         return postRepository.findSortedPostsByAuthorIdsNotInPostIdsLimit(authorIds, usedPostIds, amount);
     }
 
     @Transactional
-    public List<Post> findSortedPostsFromPostDateAndAuthorsLimit(List<Long> followees, LocalDateTime lastPostDate,
+    public List<Post> findSortedPostsFromPostDateAndAuthorsLimit(List<UUID> followees, LocalDateTime lastPostDate,
                                                                  int limit) {
         return postRepository.findSortedPostsFromPostDateAndAuthorsLimit(followees, lastPostDate, limit);
     }

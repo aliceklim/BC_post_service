@@ -20,6 +20,7 @@ import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import java.text.MessageFormat;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -33,12 +34,12 @@ public class RedisCacheService {
     private final RedisUserRepository redisUserRepository;
     private final RedisPostRepository redisPostRepository;
 
-    public UserDto findUserBy(long userId) {
+    public UserDto findUserBy(UUID userId) {
         log.info("Searching for UserID {}", userId);
         return userServiceClient.getUser(userContext.getUserId(), userId);
     }
 
-    public Optional<RedisUser> findRedisUserBy(long userId) {
+    public Optional<RedisUser> findRedisUserBy(UUID userId) {
         return redisUserRepository.findById(userId);
     }
 
@@ -46,12 +47,12 @@ public class RedisCacheService {
         return redisPostRepository.findById(postId);
     }
 
-    public RedisUser findOrCacheRedisUser(long userId) {
+    public RedisUser findOrCacheRedisUser(UUID userId) {
         return redisUserRepository.findById(userId)
                 .orElseGet(() -> findAndCacheUser(userId));
     }
 
-    public RedisUser findAndCacheUser(long userId) {
+    public RedisUser findAndCacheUser(UUID userId) {
         log.warn("UserID {} was not found in Redis. Attempting to retrieve from the database and cache in Redis.", userId);
 
         UserDto userDto = findUserBy(userId);
@@ -59,7 +60,7 @@ public class RedisCacheService {
     }
 
     public RedisUser updateUser(RedisUser oldUser, UserDto newUser) {
-        long userId = newUser.getId();
+        UUID userId = newUser.getId();
         oldUser.incrementUserVersion();
 
         RedisUser updatedUser = mapUserToRedisUser(newUser);
@@ -85,7 +86,7 @@ public class RedisCacheService {
     }
 
     public RedisUser cacheUser(UserDto userDto) {
-        long userId = userDto.getId();
+        UUID userId = userDto.getId();
         log.info(MessageFormat.format(ErrorMessage.REDIS_USER_NOT_FOUND, userId));
 
         RedisUser userToSave = mapUserToRedisUserAndSetDefaultVersion(userDto);
@@ -107,7 +108,7 @@ public class RedisCacheService {
     }
 
     public RedisUser updateOrCacheUser(UserDto userDto) {
-        long userId = userDto.getId();
+        UUID userId = userDto.getId();
 
         Optional<RedisUser> optionalUser = findRedisUserBy(userId);
 
@@ -151,7 +152,7 @@ public class RedisCacheService {
     }
 
     @Retryable(retryFor = OptimisticLockingFailureException.class, maxAttempts = 2, backoff = @Backoff(1000))
-    public RedisUser updateRedisUser(long userId, RedisUser redisUser) {
+    public RedisUser updateRedisUser(UUID userId, RedisUser redisUser) {
         return keyValueTemplate.update(userId, redisUser);
     }
 
@@ -186,7 +187,7 @@ public class RedisCacheService {
         redisPostRepository.deleteById(postId);
     }
 
-    public void deleteRedisUser(long userId) {
+    public void deleteRedisUser(UUID userId) {
         redisUserRepository.deleteById(userId);
     }
 }

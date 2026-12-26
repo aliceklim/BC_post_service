@@ -15,6 +15,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 @Data
 @NoArgsConstructor
@@ -32,7 +33,7 @@ public class Post {
     private String content;
 
     @Column(name = "author_id")
-    private Long authorId;
+    private UUID authorId;
 
     @Column(name = "project_id")
     private Long projectId;

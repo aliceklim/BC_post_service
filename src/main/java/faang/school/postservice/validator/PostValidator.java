@@ -11,6 +11,8 @@ import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.util.UUID;
+
 @Component
 @RequiredArgsConstructor
 public class PostValidator {
@@ -19,7 +21,7 @@ public class PostValidator {
     private final ProjectServiceClient projectService;
 
     public void validateData(PostDto postDto) {
-        Long userId = postDto.getAuthorId();
+        UUID userId = postDto.getAuthorId();
         Long projectId = postDto.getProjectId();
 
         if (userId != null && projectId != null) {
@@ -33,9 +35,9 @@ public class PostValidator {
     }
 
     public void validateAuthorUpdate(Post post, PostDto updatePost) {
-        Long authorId = post.getAuthorId();
+        UUID authorId = post.getAuthorId();
         Long projectId = post.getProjectId();
-        Long updateAuthorId = updatePost.getAuthorId();
+        UUID updateAuthorId = updatePost.getAuthorId();
         Long updateProjectId = updatePost.getProjectId();
 
         if (authorId != null) {
@@ -49,7 +51,7 @@ public class PostValidator {
         }
     }
 
-    public void validateUserId(Long id) {
+    public void validateUserId(UUID id) {
         try {
             userService.getUser(id, id);
         } catch (FeignException e) {

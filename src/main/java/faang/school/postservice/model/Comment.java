@@ -11,6 +11,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 @Data
 @NoArgsConstructor
@@ -28,7 +29,7 @@ public class Comment {
     private String content;
 
     @Column(name = "author_id", nullable = false)
-    private long authorId;
+    private UUID authorId;
 
     @OneToMany(mappedBy = "comment", orphanRemoval = true)
     private List<Like> likes;
@@ -59,7 +60,7 @@ public class Comment {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         Comment comment = (Comment) o;
-        return id == comment.id && authorId == comment.authorId && verified == comment.verified &&
+        return id == comment.id && Objects.equals(authorId, comment.authorId) && verified == comment.verified &&
                 Objects.equals(content, comment.content) && Objects.equals(likes, comment.likes) &&
                 Objects.equals(post, comment.post) && Objects.equals(createdAt, comment.createdAt) &&
                 Objects.equals(updatedAt, comment.updatedAt) && Objects.equals(verifiedDate, comment.verifiedDate);
