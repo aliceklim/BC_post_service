@@ -50,9 +50,11 @@ public class SecurityConfig {
                                 "/api/v1/posts/edit",
                                 "/api/v1/posts/*/soft-delete",
                                 "/api/v1/posts/*/like",
+                                "/api/v1/comments/edit",
                                 "/api/v1/comments/*/like").hasRole("USER")
                         .requestMatchers(HttpMethod.DELETE,
                                 "/api/v1/posts/*/like",
+                                "/api/v1/comments/*",
                                 "/api/v1/comments/*/like").hasRole("USER")
                         // Heavy work for all users, so people can't start it
                         .requestMatchers(HttpMethod.POST, "/api/v1/heat-feed").hasRole("SERVICE")

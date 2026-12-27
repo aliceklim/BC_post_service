@@ -166,6 +166,33 @@ public class CommentServiceTest {
     }
 
     @Test
+    void authorDeletesComment() {
+        when(commentRepository.findById(commentId)).thenReturn(Optional.of(comment));
+
+        commentService.delete(commentId);
+
+        verify(commentRepository).delete(comment);
+        verify(kafkaCommentEventPublisher).publish(any(CommentPostEvent.class));
+    }
+
+    @Test
+    void cannotDeleteCommentOfSomeoneElse() {
+        when(commentRepository.findById(commentId)).thenReturn(Optional.of(comment));
+        doThrow(new ActionNotPermittedException("no")).when(commentValidator).validateCommentAuthor(any(), eq(authorId));
+
+        assertThrows(ActionNotPermittedException.class, () -> commentService.delete(commentId));
+        verify(commentRepository, never()).delete(any());
+    }
+
+    @Test
+    void cannotChangeMissingComment() {
+        when(commentRepository.findById(commentId)).thenReturn(Optional.empty());
+
+        assertThrows(EntityNotFoundException.class, () -> commentService.update(commentUpdateDto));
+        assertThrows(EntityNotFoundException.class, () -> commentService.delete(commentId));
+    }
+
+    @Test
     void doesNotShowCommentsOfHiddenPost() {
         when(postService.findAlreadyPublishedAndNotDeletedPost(postId)).thenReturn(Optional.empty());
 
