@@ -38,15 +38,13 @@ public class PostValidator {
         }
     }
 
-    /** Posts of projects have no author, so this check doesn't cover them. */
+    /** Posts of projects have no author, so nobody can change them until we can check who belongs to a project. */
     public void validateCurrentUserIsAuthor(Post post) {
-        if (post.getAuthorId() != null) {
-            validateCurrentUserIs(post.getAuthorId());
-        }
+        validateCurrentUserIs(post.getAuthorId());
     }
 
-    private void validateCurrentUserIs(UUID authorId) {
-        if (!authorId.equals(userContext.getUserId())) {
+    public void validateCurrentUserIs(UUID authorId) {
+        if (authorId == null || !authorId.equals(userContext.getUserId())) {
             throw new ActionNotPermittedException("Only author can perform this action");
         }
     }

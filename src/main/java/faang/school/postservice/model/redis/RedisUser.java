@@ -24,8 +24,6 @@ public class RedisUser implements Serializable {
     private String username;
     private String name;
     private String surname;
-    private String email;
-    private String phone;
     private String city;
     private String smallFileId;
     private List<UUID> followerIds;

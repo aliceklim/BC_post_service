@@ -19,10 +19,8 @@ public class UserDto {
     private String username;
     private String name;
     private String surname;
-    private String email;
     private List<UUID> followerIds;
     private List<UUID> followeeIds;
-    private String phone;
     private String aboutMe;
     private boolean active;
     private String city;

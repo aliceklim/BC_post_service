@@ -1,5 +1,8 @@
 package faang.school.postservice.service;
 
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doThrow;
+import faang.school.postservice.exception.ActionNotPermittedException;
 import faang.school.postservice.config.context.UserContext;
 import faang.school.postservice.dto.comment.CommentDto;
 import faang.school.postservice.dto.kafka.CommentPostEvent;
@@ -153,6 +156,24 @@ public class CommentServiceTest {
     }
 
     @Test
+    void cannotUpdateCommentOfSomeoneElse() {
+        when(commentRepository.findById(commentId)).thenReturn(Optional.of(comment));
+        doThrow(new ActionNotPermittedException("no")).when(commentValidator).validateCommentAuthor(any(), eq(authorId));
+
+        assertThrows(ActionNotPermittedException.class, () -> commentService.update(commentUpdateDto));
+        assertEquals("content", comment.getContent());
+        verify(commentRepository, never()).save(any());
+    }
+
+    @Test
+    void doesNotShowCommentsOfHiddenPost() {
+        when(postService.findAlreadyPublishedAndNotDeletedPost(postId)).thenReturn(Optional.empty());
+
+        assertThrows(EntityNotFoundException.class,
+                () -> commentService.getCommentsByPost(postId, PageRequest.of(0, 5)));
+    }
+
+    @Test
     void findUnverifiedCommentsTest() {
         when(commentRepository.findUnverifiedComments()).thenReturn(List.of(comment));
 
@@ -186,6 +207,7 @@ public class CommentServiceTest {
         Pageable pageable = PageRequest.of(0, 5, Sort.by(Sort.Direction.ASC, "createdAt"));
         Page<Comment> page = new PageImpl<>(new ArrayList<>(List.of(comment)));
         Page<CommentDto> expected = new PageImpl<>(List.of(commentMapper.toDto(comment)));
+        when(postService.findAlreadyPublishedAndNotDeletedPost(postId)).thenReturn(Optional.of(post));
         when(commentRepository.findAllByPostId(eq(postId), any(Pageable.class)))
                 .thenReturn(page);
         Page<CommentDto> result = commentService.getCommentsByPost(postId, pageable);

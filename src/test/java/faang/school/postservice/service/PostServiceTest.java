@@ -6,7 +6,6 @@ import faang.school.postservice.exception.ActionNotPermittedException;
 import faang.school.postservice.exception.AlreadyDeletedException;
 import faang.school.postservice.exception.AlreadyPostedException;
 import faang.school.postservice.exception.EntityNotFoundException;
-import faang.school.postservice.exception.NotPublishedPostException;
 import faang.school.postservice.mapper.PostMapperImpl;
 import faang.school.postservice.model.Post;
 import faang.school.postservice.model.redis.RedisPost;
@@ -129,6 +128,27 @@ class PostServiceTest {
         assertEquals(postMapper.toDto(post), result);
         verify(postValidator).validateData(publishPostDto);
         verify(postRepository).save(postMapper.toEntity(publishPostDto));
+    }
+
+    @Test
+    void newDraftCannotOverwriteOrPublishPost() {
+        when(postRepository.save(any(Post.class))).thenAnswer(call -> call.getArgument(0));
+
+        PostDto result = postService.crateDraftPost(PostDto.builder().id(7L).content(content).authorId(authorId)
+                .published(true).commentsId(List.of(5L)).likesId(List.of(6L)).build());
+
+        assertEquals(0L, result.getId());
+        assertFalse(result.isPublished());
+        assertEquals(List.of(), result.getCommentsId());
+        assertEquals(List.of(), result.getLikesId());
+    }
+
+    @Test
+    void doesNotShowDraftsOfSomeoneElse() {
+        doThrow(new ActionNotPermittedException("no")).when(postValidator).validateCurrentUserIs(authorId);
+
+        assertThrows(ActionNotPermittedException.class, () -> postService.getUserDrafts(authorId));
+        verifyNoInteractions(postRepository);
     }
 
     @Test
@@ -294,7 +314,7 @@ class PostServiceTest {
     void getPostByIdExceptionTest() {
         when(postRepository.findById(postId)).thenReturn(Optional.of(post));
 
-        assertThrows(NotPublishedPostException.class, () -> postService.getPostById(postId));
+        assertThrows(EntityNotFoundException.class, () -> postService.getPostById(postId));
     }
 
     @Test

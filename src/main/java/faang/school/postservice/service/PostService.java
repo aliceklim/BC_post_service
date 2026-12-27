@@ -57,7 +57,14 @@ public class PostService {
     public PostDto crateDraftPost(PostDto postDto) {
         postValidator.validateData(postDto);
 
-        Post savedPost = postRepository.save(postMapper.toEntity(postDto));
+        // Take only what the author may choose. With the sent ID, save() would overwrite an existing post.
+        PostDto draft = PostDto.builder()
+                .content(postDto.getContent())
+                .authorId(postDto.getAuthorId())
+                .projectId(postDto.getProjectId())
+                .scheduledAt(postDto.getScheduledAt())
+                .build();
+        Post savedPost = postRepository.save(postMapper.toEntity(draft));
         log.info("Draft post was created successfully, draftId={}", savedPost.getId());
         return postMapper.toDto(savedPost);
     }
@@ -136,11 +143,9 @@ public class PostService {
     public PostDto getPostById(Long postId) {
         Post post = findPostBy(postId);
 
-        if (post.isDeleted()) {
-            throw new AlreadyDeletedException("This post has been already deleted");
-        }
-        if (!post.isPublished()) {
-            throw new NotPublishedPostException("This post hasn't been published yet");
+        // Same answer as for a post that doesn't exist, so nobody can find out which drafts there are
+        if (post.isDeleted() || !post.isPublished()) {
+            throw new EntityNotFoundException(String.format("PostID: %d, doesn't exist", postId));
         }
 
         publisherService.publishPostEventToRedis(post);
@@ -150,6 +155,7 @@ public class PostService {
     }
 
     public List<PostDto> getUserDrafts(UUID userId) {
+        postValidator.validateCurrentUserIs(userId);
         postValidator.validateUserId(userId);
 
         List<PostDto> userDrafts = postRepository.findByAuthorId(userId).stream()

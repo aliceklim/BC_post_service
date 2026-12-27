@@ -48,6 +48,12 @@ class PostValidatorTest {
     }
 
     @Test
+    void nobodyCanChangePostWithoutAuthor() {
+        assertThrows(ActionNotPermittedException.class,
+                () -> postValidator.validateCurrentUserIsAuthor(postOf(null)));
+    }
+
+    @Test
     void cannotCreatePostForAnotherUser() {
         when(userContext.getUserId()).thenReturn(otherUserId);
         PostDto post = PostDto.builder().authorId(authorId).content("Hello").build();

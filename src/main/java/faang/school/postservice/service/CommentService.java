@@ -62,7 +62,8 @@ public class CommentService {
     @Transactional
     public CommentDto update(CommentDto commentDto){
 
-        Comment comment = commentRepository.findById(commentDto.getId()).get();
+        Comment comment = getComment(commentDto.getId());
+        commentValidator.validateCommentAuthor(userContext.getUserId(), comment.getAuthorId());
         comment.setContent(commentDto.getContent());
         comment.setUpdatedAt(LocalDateTime.now());
         commentRepository.save(comment);
@@ -88,6 +89,10 @@ public class CommentService {
     }
 
     public Page<CommentDto> getCommentsByPost(Long postId, Pageable pageable) {
+        if (postService.findAlreadyPublishedAndNotDeletedPost(postId).isEmpty()) {
+            throw new faang.school.postservice.exception.EntityNotFoundException(
+                    String.format("PostID %d not published yet or already deleted", postId));
+        }
         pageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(Sort.Order.asc("createdAt")));
         Page<Comment> comments = commentRepository.findAllByPostId(postId, pageable);
         List<CommentDto> dtos = comments.stream()

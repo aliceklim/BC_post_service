@@ -1,5 +1,6 @@
 package faang.school.postservice.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import faang.school.postservice.client.UserServiceClient;
 import faang.school.postservice.dto.PostPair;
 import faang.school.postservice.dto.kafka.HeatFeedEvent;
@@ -36,7 +37,9 @@ public class FeedHeaterService {
     private String getAllUsersPath;
 
 
+    // The transaction keeps the database session open, so that the likes and comments of a post can be read
     @Async("feedHeaterTaskExecutor")
+    @Transactional(readOnly = true)
     public void heatFeed() {
         int page = 0;
 
@@ -61,15 +64,16 @@ public class FeedHeaterService {
         redisCacheService.updateOrCacheUser(userDto);
         List<UUID> followeeIds = userDto.getFolloweeIds();
 
-        if (!followeeIds.isEmpty()) {
+        if (followeeIds != null && !followeeIds.isEmpty()) {
             log.info("UserID {} has {} followees. Retrieving posts for user feed", userId, followeeIds.size());
 
             List<Post> posts = postService.findSortedPostsByAuthorIdsLimit(followeeIds, postsBatchSize);
             log.info("Retrieved {} posts for userID {}", posts.size(), userId);
 
             updateOrCacheAndPublishPostsToEvent(userId, posts);
+        } else {
+            log.info("UserID {} doesn't follow anyone, so there is no feed to prepare", userId);
         }
-        log.warn("No followees found for userID: {}. Unable to retrieve posts for user feed.", userId);
     }
 
     private void updateOrCacheAndPublishPostsToEvent(UUID userId, List<Post> posts) {

@@ -1,5 +1,6 @@
 package faang.school.postservice.controller;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import faang.school.postservice.config.context.UserContext;
 import faang.school.postservice.config.security.SecurityConfig;
 import faang.school.postservice.service.CommentService;
@@ -66,6 +67,19 @@ class CommentSecurityTest {
         mvc.perform(delete("/api/v1/comments/1").header(HttpHeaders.AUTHORIZATION, token("service")))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(commentService);
+    }
+
+    @Test
+    void refusesAddressesTheAppDoesNotUse() throws Exception {
+        for (String path : List.of("/api/v1/posts/author/" + BOB + "/all", "/api/v1/posts/drafts/projects/1",
+                "/api/v1/posts/all/hashtag/", "/api/v1/post/resource/1")) {
+            mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, token("default")))
+                    .andExpect(status().isForbidden());
+        }
+        for (String path : List.of("/api/v1/posts/forcecorrect", "/api/v1/heat-feed")) {
+            mvc.perform(post(path).header(HttpHeaders.AUTHORIZATION, token("default")))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     private String token(String role) {

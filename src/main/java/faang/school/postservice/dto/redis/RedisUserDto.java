@@ -18,8 +18,6 @@ public class RedisUserDto {
     private String username;
     private String name;
     private String surname;
-    private String email;
-    private String phone;
     private String city;
     private List<UUID> followerIds;
     private List<UUID> followeeIds;

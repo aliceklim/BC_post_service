@@ -1,5 +1,6 @@
 package faang.school.postservice.config.security;
 
+import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -15,7 +16,11 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-/** Every request needs a valid login token from Keycloak. */
+/**
+ * Every request needs a valid login token from Keycloak.
+ * Only the addresses listed here are open. Before you add one, check that it is safe:
+ * the closed ones include project drafts, all posts of a user with drafts, and post files, which check nothing.
+ */
 @Configuration
 public class SecurityConfig {
     public static final GrantedAuthority USER = new SimpleGrantedAuthority("ROLE_USER");
@@ -29,7 +34,22 @@ public class SecurityConfig {
         return http
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
-                        .anyRequest().hasRole("USER"))
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/feed",
+                                "/api/v1/posts/*",
+                                "/api/v1/posts/drafts/users/*",
+                                "/api/v1/posts/all/author/*/published",
+                                "/api/v1/comments/*").hasRole("USER")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/posts/drafts",
+                                "/api/v1/posts/*/publish",
+                                "/api/v1/comments/new").hasRole("USER")
+                        .requestMatchers(HttpMethod.PUT,
+                                "/api/v1/posts/edit",
+                                "/api/v1/posts/*/soft-delete").hasRole("USER")
+                        // Heavy work for all users, so people can't start it
+                        .requestMatchers(HttpMethod.POST, "/api/v1/heat-feed").hasRole("SERVICE")
+                        .anyRequest().denyAll())
                 .oauth2ResourceServer(server -> server.jwt(jwt -> jwt.jwtAuthenticationConverter(tokenConverter)))
                 // No cookies here, so there is no session to protect. The gateway has the CSRF protection.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

@@ -61,25 +61,25 @@ class RedisCacheServiceTest {
     private final String postContent = "Post Content";
     private final String updatedPostContent = "Updated Post Content";
     private final String username = "Yevhenii";
-    private final String email = "email@gmail.com";
-    private final String updatedEmail = "updatedEmail@gmail.com";
+    private final String city = "Paris";
+    private final String updatedCity = "Rome";
 
     @BeforeEach
     void setUp() {
         userDto = UserDto.builder()
                 .id(userId)
                 .username(username)
-                .email(email)
+                .city(city)
                 .build();
         updatedUserDto = UserDto.builder()
                 .id(userId)
                 .username(username)
-                .email(updatedEmail)
+                .city(updatedCity)
                 .build();
         redisUser = RedisUser.builder()
                 .userId(userId)
                 .username(username)
-                .email(email)
+                .city(city)
                 .version(1)
                 .build();
         post = Post.builder()
@@ -114,7 +114,7 @@ class RedisCacheServiceTest {
         expectedUser = RedisUser.builder()
                 .userId(userId)
                 .username(username)
-                .email(updatedEmail)
+                .city(updatedCity)
                 .version(2)
                 .build();
     }
@@ -149,7 +149,7 @@ class RedisCacheServiceTest {
     void updateOrCacheSecondScenarioTest() {
         when(redisUserRepository.findById(userId)).thenReturn(Optional.empty());
         when(redisUserRepository.save(redisUser)).thenReturn(redisUser);
-        redisUser.setEmail(updatedEmail);
+        redisUser.setCity(updatedCity);
 
         RedisUser result = redisCacheService.updateOrCacheUser(updatedUserDto);
 
