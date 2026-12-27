@@ -1,7 +1,6 @@
 package faang.school.postservice.validator;
 
 import faang.school.postservice.client.UserServiceClient;
-import faang.school.postservice.config.context.UserContext;
 import faang.school.postservice.dto.user.UserDto;
 import faang.school.postservice.exception.ActionNotPermittedException;
 import faang.school.postservice.exception.DataNotFoundException;
@@ -36,8 +35,6 @@ public class CommentValidatorTest {
     private PostRepository postRepository;
     @Mock
     private CommentRepository commentRepository;
-    @Mock
-    private UserContext userContext;
     @InjectMocks
     private CommentValidator commentValidator;
     private UUID userId;
@@ -64,16 +61,14 @@ public class CommentValidatorTest {
 
     @Test
     void validateUserExistsTest(){
-        Mockito.when(userServiceClient.getUser(userId, userId)).thenReturn(userDto);
-        Mockito.when(userContext.getUserId()).thenReturn(userId);
+        Mockito.when(userServiceClient.getUser(userId)).thenReturn(userDto);
 
         commentValidator.validateUserExist(userId);
     }
 
     @Test
     void validateUserExistsExceptionTest(){
-        Mockito.when(userContext.getUserId()).thenReturn(userId);
-        doThrow(FeignException.class).when(userServiceClient).getUser(userId, userId);
+        doThrow(FeignException.class).when(userServiceClient).getUser(userId);
 
         DataNotFoundException exception = assertThrows(DataNotFoundException.class,
                 () -> commentValidator.validateUserExist(userId));

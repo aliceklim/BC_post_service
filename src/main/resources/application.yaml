@@ -9,6 +9,29 @@ spring:
       max-file-size: 5MB
       max-request-size: 50MB
 
+  config:
+    # Reads POST_SERVICE_CLIENT_SECRET from the Keycloak setup next to this project.
+    # An environment variable with the same name wins.
+    import: optional:file:../infra/keycloak/.env[.properties]
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Tokens are only accepted from this Keycloak and when they are meant for our services
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/bootcamp}
+          audiences: bootcamp-api
+      client:
+        registration:
+          # The service's own login, for work in the background where no user is logged in
+          post-service:
+            provider: keycloak
+            client-id: post-service
+            client-secret: ${POST_SERVICE_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/bootcamp}/protocol/openid-connect/token
 
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect

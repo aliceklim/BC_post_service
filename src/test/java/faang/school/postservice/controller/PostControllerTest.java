@@ -1,7 +1,6 @@
 package faang.school.postservice.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import faang.school.postservice.config.context.UserContext;
 import faang.school.postservice.dto.post.PostDto;
 import faang.school.postservice.service.PostService;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,8 +30,6 @@ public class PostControllerTest {
     @Mock
     private PostService postService;
     private ObjectMapper objectMapper;
-    @Mock
-    private UserContext userContext;
     @InjectMocks
     private PostController postController;
     private MockMvc mockMvc;
@@ -68,8 +65,7 @@ public class PostControllerTest {
     @Test
     void publishPostTest() throws Exception {
         when(postService.publishPost(postId)).thenReturn(postDto);
-        mvcResult = mockMvc.perform(post("/api/v1/posts/{id}/publish", postId)
-                        .header("x-user-id", String.valueOf(userId)))
+        mvcResult = mockMvc.perform(post("/api/v1/posts/{id}/publish", postId))
                 .andReturn();
 
         actualResponseBody = mvcResult.getResponse().getContentAsString();
@@ -82,7 +78,6 @@ public class PostControllerTest {
     @Test
     void softDeletePostTest() throws Exception {
         mockMvc.perform(MockMvcRequestBuilders.put("/api/v1/posts/{id}/soft-delete", postId)
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(MockMvcResultMatchers.status().isOk());
 
@@ -94,7 +89,6 @@ public class PostControllerTest {
     void createDraftPostTest() throws Exception {
         when(postService.crateDraftPost(postDto)).thenReturn(postDto);
         mvcResult = mockMvc.perform(post("/api/v1/posts/drafts")
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                 .content(objectMapper.writeValueAsString(postDto)))
                 .andExpect(status().isOk())
@@ -111,7 +105,6 @@ public class PostControllerTest {
     void createDraftPostWhenPostIdNull_ThenReturns400Test() throws Exception {
         postDto.setId(null);
         mockMvc.perform(post("/api/v1/posts/drafts")
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content(objectMapper.writeValueAsString(postDto)))
                 .andExpect(status().isBadRequest());
@@ -121,7 +114,6 @@ public class PostControllerTest {
     void createDraftPostWhenPostContentAbsent_ThenReturns400Test() throws Exception {
         postDto.setContent("");
         mockMvc.perform(post("/api/v1/posts/drafts")
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content(objectMapper.writeValueAsString(postDto)))
                 .andExpect(status().isBadRequest());
@@ -131,7 +123,6 @@ public class PostControllerTest {
     void createDraftPostWhenPostAuthorIsNull_ThenReturns400Test() throws Exception {
         postDto.setAuthorId(null);
         mockMvc.perform(post("/api/v1/posts/drafts")
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content(objectMapper.writeValueAsString(postDto)))
                 .andExpect(status().isBadRequest());
@@ -149,7 +140,6 @@ public class PostControllerTest {
     void updatePostTest() throws Exception {
         when(postService.updatePost(postDto)).thenReturn(postDto);
         mvcResult = mockMvc.perform(put("/api/v1/posts/edit")
-                .header("x-user-id", String.valueOf(userId))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(postDto)))
                 .andExpect(status().isOk())
@@ -166,7 +156,6 @@ public class PostControllerTest {
     void updatePostWhenPostIdNull_ThenReturns400Test() throws Exception {
         postDto.setId(null);
         mockMvc.perform(put("/api/v1/posts/edit")
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content(objectMapper.writeValueAsString(postDto)))
                 .andExpect(status().isBadRequest());
@@ -176,7 +165,6 @@ public class PostControllerTest {
     void updatePostWhenPostContentAbsent_ThenReturns400Test() throws Exception {
         postDto.setContent("");
         mockMvc.perform(put("/api/v1/posts/edit")
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content(objectMapper.writeValueAsString(postDto)))
                 .andExpect(status().isBadRequest());
@@ -186,7 +174,6 @@ public class PostControllerTest {
     void updatePostWhenPostAuthorIsNull_ThenReturns400Test() throws Exception {
         postDto.setAuthorId(null);
         mockMvc.perform(put("/api/v1/posts/edit")
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content(objectMapper.writeValueAsString(postDto)))
                 .andExpect(status().isBadRequest());
@@ -195,7 +182,6 @@ public class PostControllerTest {
     @Test
     void softDeletionPostTest() throws Exception {
         mockMvc.perform(put("/api/v1/posts/{id}/soft-delete", postId)
-                .header("x-user-id", String.valueOf(userId))
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
 
@@ -207,7 +193,6 @@ public class PostControllerTest {
     void getPostByIdTest() throws Exception {
         when(postService.getPostById(postId)).thenReturn(postDto);
         mvcResult = mockMvc.perform(get("/api/v1/posts/{id}", postId)
-                .header("x-user-id", String.valueOf(userId))
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -224,7 +209,6 @@ public class PostControllerTest {
         postDto.setAuthorId(new UUID(0L, 1L));
         when(postService.getUserDrafts(new UUID(0L, 1L))).thenReturn(List.of(postDto));
         mvcResult = mockMvc.perform(get("/api/v1/posts/drafts/users/{id}", userId)
-                .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -241,7 +225,6 @@ public class PostControllerTest {
         postDto.setProjectId(1l);
         when(postService.getProjectDrafts(1L)).thenReturn(List.of(postDto));
         mvcResult = mockMvc.perform(get("/api/v1/posts/drafts/projects/{id}", projectId)
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -258,7 +241,6 @@ public class PostControllerTest {
         postDto.setAuthorId(new UUID(0L, 1L));
         when(postService.getAllPostsByAuthorId(new UUID(0L, 1L))).thenReturn(List.of(postDto));
         mvcResult = mockMvc.perform(get("/api/v1/posts/author/{userId}/all", userId)
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -275,7 +257,6 @@ public class PostControllerTest {
         postDto.setProjectId(1L);
         when(postService.getAllPostsByProjectId(1L)).thenReturn(List.of(postDto));
         mvcResult = mockMvc.perform(get("/api/v1/posts/project/{projectId}/all", projectId)
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -294,7 +275,6 @@ public class PostControllerTest {
         postDto.setPublished(true);
         when(postService.getAllPostsByAuthorIdAndPublished(new UUID(0L, 1L))).thenReturn(List.of(postDto));
         mvcResult = mockMvc.perform(get("/api/v1/posts/all/author/{userId}/published", userId)
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -312,7 +292,6 @@ public class PostControllerTest {
         postDto.setProjectId(1L);
         when(postService.getAllPostsByProjectIdAndPublished(1L)).thenReturn(List.of(postDto));
         mvcResult = mockMvc.perform(get("/api/v1/posts/all/project/{projectId}/published", projectId)
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andReturn();

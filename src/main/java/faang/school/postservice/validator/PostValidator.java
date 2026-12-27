@@ -70,7 +70,7 @@ public class PostValidator {
 
     public void validateUserId(UUID id) {
         try {
-            userService.getUser(id, id);
+            userService.getUser(id);
         } catch (FeignException e) {
             System.out.println("FeignException" + e.getMessage());
             e.printStackTrace();

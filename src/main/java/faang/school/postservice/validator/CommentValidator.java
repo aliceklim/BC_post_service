@@ -1,7 +1,6 @@
 package faang.school.postservice.validator;
 
 import faang.school.postservice.client.UserServiceClient;
-import faang.school.postservice.config.context.UserContext;
 import faang.school.postservice.exception.*;
 import faang.school.postservice.repository.CommentRepository;
 import faang.school.postservice.repository.PostRepository;
@@ -20,7 +19,6 @@ public class CommentValidator {
     private final UserServiceClient userServiceClient;
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
-    private final UserContext userContext;
 
     public void validateNewComment(Long commentId, Long postId, UUID currentUserId, UUID authorId){
         validateIdIsNull(commentId);
@@ -38,7 +36,7 @@ public class CommentValidator {
 
     public void validateUserExist(UUID userId) {
         try {
-            userServiceClient.getUser(userContext.getUserId(), userId);
+            userServiceClient.getUser(userId);
 
             log.info("User validated successfully with ID: {}", userId);
         } catch (FeignException e) {

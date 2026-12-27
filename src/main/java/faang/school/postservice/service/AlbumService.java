@@ -34,7 +34,7 @@ public class AlbumService {
 
     @Transactional
     public AlbumDto createAlbum(AlbumCreateDto albumCreateDto) {
-        if (userServiceClient.getUserInternal(albumCreateDto.getAuthorId()) == null) {
+        if (userServiceClient.getUser(albumCreateDto.getAuthorId()) == null) {
             throw new DataValidationException("User is not found");
         }
         if (albumRepository.existsByTitleAndAuthorId(albumCreateDto.getTitle(), albumCreateDto.getAuthorId())) {
@@ -159,7 +159,7 @@ public class AlbumService {
         }
 
         if (visibility.equals(AlbumVisibility.ONLY_SUBSCRIBERS)) {
-            List<UUID> followerIds = userServiceClient.getUserInternal(authorId).getFollowerIds();
+            List<UUID> followerIds = userServiceClient.getUser(authorId).getFollowerIds();
             if (!followerIds.contains(userId) && !Objects.equals(authorId, userId)) {
                 album = null;
             }

@@ -1,0 +1,76 @@
+package faang.school.postservice.controller;
+
+import faang.school.postservice.config.context.UserContext;
+import faang.school.postservice.config.security.SecurityConfig;
+import faang.school.postservice.service.CommentService;
+import faang.school.postservice.validator.CommentValidator;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(CommentController.class)
+@Import({SecurityConfig.class, UserContext.class})
+@TestPropertySource(properties = "POST_SERVICE_CLIENT_SECRET=test")
+class CommentSecurityTest {
+    private static final UUID ALICE = new UUID(0L, 1L);
+    private static final UUID BOB = new UUID(0L, 2L);
+
+    @Autowired
+    private MockMvc mvc;
+    @MockBean
+    private CommentService commentService;
+    @MockBean
+    private CommentValidator commentValidator;
+    @MockBean
+    private JwtDecoder decoder;
+
+    @Test
+    void refusesRequestsWithoutToken() throws Exception {
+        mvc.perform(delete("/api/v1/comments/1").header("x-user-id", ALICE)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(commentService);
+    }
+
+    @Test
+    void takesUserFromTokenAndIgnoresHeader() throws Exception {
+        mvc.perform(post("/api/v1/comments/new")
+                        .header(HttpHeaders.AUTHORIZATION, token("default"))
+                        .header("x-user-id", BOB)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"postId\":7,\"content\":\"Hi\",\"authorId\":\"" + BOB + "\"}"))
+                .andExpect(status().isOk());
+
+        verify(commentValidator).validateNewComment(null, 7L, ALICE, BOB);
+    }
+
+    @Test
+    void refusesOtherServices() throws Exception {
+        mvc.perform(delete("/api/v1/comments/1").header(HttpHeaders.AUTHORIZATION, token("service")))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(commentService);
+    }
+
+    private String token(String role) {
+        when(decoder.decode("good")).thenReturn(Jwt.withTokenValue("good").header("alg", "RS256")
+                .subject(ALICE.toString()).claim("realm_access", Map.of("roles", List.of(role))).build());
+        return "Bearer good";
+    }
+}

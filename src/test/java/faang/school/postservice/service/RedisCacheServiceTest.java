@@ -1,7 +1,6 @@
 package faang.school.postservice.service;
 
 import faang.school.postservice.client.UserServiceClient;
-import faang.school.postservice.config.context.UserContext;
 import faang.school.postservice.dto.user.UserDto;
 import faang.school.postservice.mapper.redis.*;
 import faang.school.postservice.model.Post;
@@ -41,8 +40,6 @@ class RedisCacheServiceTest {
     private RedisKeyValueTemplate redisKeyValueTemplate;
     @Mock
     private UserServiceClient userServiceClient;
-    @Mock
-    private UserContext userContext;
     @InjectMocks
     private RedisCacheService redisCacheService;
 
@@ -124,8 +121,7 @@ class RedisCacheServiceTest {
 
     @Test
     void findAndCacheRedisUserTest() {
-        when(userContext.getUserId()).thenReturn(userId);
-        when(userServiceClient.getUser(userId, userId)).thenReturn(userDto);
+        when(userServiceClient.getUser(userId)).thenReturn(userDto);
         when(redisUserRepository.save(redisUser)).thenReturn(redisUser);
 
         RedisUser result = redisCacheService.findOrCacheRedisUser(userId);
@@ -133,7 +129,7 @@ class RedisCacheServiceTest {
         assertEquals(redisUser, result);
         assertEquals(1, result.getVersion());
         verify(redisUserRepository).findById(userId);
-        verify(userServiceClient).getUser(userId, userId);
+        verify(userServiceClient).getUser(userId);
         verify(redisUserRepository).save(redisUser);
     }
 

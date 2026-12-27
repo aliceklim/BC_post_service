@@ -54,6 +54,7 @@ public class CommentControllerTest {
         mockMvc = MockMvcBuilders.standaloneSetup(commentController).build();
         commentDtoCaptor = ArgumentCaptor.forClass(CommentDto.class);
         objectMapper = new ObjectMapper();
+        when(userContext.getUserId()).thenReturn(userId);
     }
 
     @Test
@@ -63,7 +64,6 @@ public class CommentControllerTest {
                 userId, commentDto.getAuthorId());
 
         mvcResult = mockMvc.perform(post("/api/v1/comments/new")
-                        .header("x-user-id", String.valueOf(userId))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(newCommentDto)))
                 .andExpect(status().isOk())
@@ -71,7 +71,6 @@ public class CommentControllerTest {
 
         actualResponseBody = mvcResult.getResponse().getContentAsString();
 
-        verify(userContext).setUserId(userId);
         verify(commentService, times(1)).create(commentDtoCaptor.capture());
         verify(commentValidator, times(1)).validateNewComment(newCommentDto.getId(),
                 newCommentDto.getPostId(), userId, newCommentDto.getAuthorId());
@@ -83,7 +82,6 @@ public class CommentControllerTest {
     void publishCommentPostIdNull_returns400Test() throws Exception {
         commentDto.setPostId(null);
         mockMvc.perform(post("/api/v1/comments/new")
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(commentDto)))
                 .andExpect(status().isBadRequest());
@@ -93,7 +91,6 @@ public class CommentControllerTest {
     void publishCommentAuthorIdNull_returns400Test() throws Exception {
         commentDto.setAuthorId(null);
         mockMvc.perform(post("/api/v1/comments/new")
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(commentDto)))
                 .andExpect(status().isBadRequest());
@@ -103,7 +100,6 @@ public class CommentControllerTest {
     void publishCommentSmallContent_returns400Test() throws Exception {
         commentDto.setContent("");
         mockMvc.perform(post("/api/v1/comments/new")
-                        .header("x-user-id", String.valueOf(userId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(commentDto)))
                 .andExpect(status().isBadRequest());
@@ -114,7 +110,6 @@ public class CommentControllerTest {
         commentDto.setContent("updated");
         when(commentService.update(commentDto)).thenReturn(commentDto);
         mvcResult = mockMvc.perform(put("/api/v1/comments/edit")
-                .header("x-user-id", String.valueOf(userId))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(commentDto)))
                 .andExpect(status().isOk())
@@ -122,7 +117,6 @@ public class CommentControllerTest {
 
         actualResponseBody = mvcResult.getResponse().getContentAsString();
 
-        verify(userContext).setUserId(userId);
         verify(commentService, times(1)).update(commentDtoCaptor.capture());
         verify(commentValidator, times(1)).validateExistingComment(commentDto.getId(),
                 commentDto.getPostId(),userId, commentDto.getAuthorId());
@@ -132,11 +126,9 @@ public class CommentControllerTest {
 
     @Test
     void deleteComment() throws Exception{
-        mockMvc.perform(delete("/api/v1/comments/{commentId}", commentId)
-                .header("x-user-id", String.valueOf(userId)))
+        mockMvc.perform(delete("/api/v1/comments/{commentId}", commentId))
                 .andExpect(status().isOk());
 
-        verify(userContext).setUserId(userId);
         verify(commentService, times(1)).delete(commentId);
     }
 }
