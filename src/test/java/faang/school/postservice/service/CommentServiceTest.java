@@ -14,7 +14,10 @@ import faang.school.postservice.mapper.CommentMapper;
 import faang.school.postservice.mapper.CommentMapperImpl;
 import faang.school.postservice.mapper.redis.RedisCommentMapper;
 import faang.school.postservice.mapper.redis.RedisCommentMapperImpl;
+import faang.school.postservice.messaging.notification.NotificationEvent;
+import faang.school.postservice.messaging.notification.NotificationType;
 import faang.school.postservice.messaging.publisher.KafkaCommentProducer;
+import static org.mockito.ArgumentMatchers.argThat;
 import faang.school.postservice.model.Comment;
 import faang.school.postservice.model.Post;
 import faang.school.postservice.repository.CommentRepository;
@@ -24,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.springframework.context.ApplicationEventPublisher;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -54,6 +58,8 @@ public class CommentServiceTest {
     private CommentEventPublisher redisCommentEventPublisher;
     @Mock
     private KafkaCommentProducer kafkaCommentEventPublisher;
+    @Mock
+    private ApplicationEventPublisher events;
     @Spy
     private CommentMapper commentMapper = new CommentMapperImpl();
     @Spy
@@ -70,6 +76,7 @@ public class CommentServiceTest {
     private UserDto userDto;
     private Post post;
     private final UUID authorId = new UUID(0L, 1L);
+    private final UUID postAuthorId = new UUID(0L, 2L);
     private final Long postId = 1L;
     private final Long commentId = 1L;
     private final LocalDateTime currentTime = LocalDateTime.now();
@@ -79,6 +86,7 @@ public class CommentServiceTest {
         userContext.setUserId(authorId);
         post = Post.builder()
                 .id(postId)
+                .authorId(postAuthorId)
                 .build();
         commentCreateDto = CommentDto.builder()
                 .content("content")
@@ -131,6 +139,9 @@ public class CommentServiceTest {
         verify(kafkaCommentEventPublisher).publish(commentPostEvent);
         verify(redisCacheService).findUserBy(authorId);
         verify(redisCacheService).updateOrCacheUser(userDto);
+        verify(events).publishEvent(argThat((NotificationEvent event) -> event.type() == NotificationType.POST_COMMENTED
+                && event.actorId().equals(authorId) && event.receiverId().equals(postAuthorId)
+                && event.postId().equals(postId) && event.commentId().equals(commentId)));
     }
 
     @Test

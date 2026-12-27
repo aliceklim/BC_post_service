@@ -1,5 +1,6 @@
 package faang.school.postservice.config;
 
+import faang.school.postservice.messaging.notification.BackgroundKafkaTemplate;
 import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -94,7 +95,7 @@ public class Kafka {
 
     @Bean
     public KafkaTemplate<String, Object> kafkaTemplate() {
-        return new KafkaTemplate<>(producerFactory());
+        return new BackgroundKafkaTemplate(producerFactory());
     }
 
     @Bean

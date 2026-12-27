@@ -1,17 +1,17 @@
 package faang.school.postservice.service;
 
 import faang.school.postservice.config.context.UserContext;
-import faang.school.postservice.dto.like.LikeEventDto;
 import faang.school.postservice.dto.like.LikesDto;
 import faang.school.postservice.exception.DataValidationException;
 import faang.school.postservice.exception.EntityNotFoundException;
-import faang.school.postservice.messaging.publisher.LikeEventPublisher;
+import faang.school.postservice.messaging.notification.NotificationEvent;
 import faang.school.postservice.model.Comment;
 import faang.school.postservice.model.Post;
 import faang.school.postservice.repository.CommentRepository;
 import faang.school.postservice.repository.LikeRepository;
 import faang.school.postservice.repository.LikeRepository.LatestLike;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,7 +31,7 @@ public class LikeService {
     private final LikeRepository likeRepository;
     private final CommentRepository commentRepository;
     private final PostService postService;
-    private final LikeEventPublisher likeEventPublisher;
+    private final ApplicationEventPublisher events;
     private final UserContext userContext;
 
     @Transactional
@@ -41,8 +41,8 @@ public class LikeService {
                 .orElseThrow(() -> new EntityNotFoundException(String.format("PostID: %d, doesn't exist", postId)));
 
         boolean isNew = likeRepository.likePost(postId, userId) > 0;
-        if (isNew && !userId.equals(post.getAuthorId())) {
-            likeEventPublisher.publish(new LikeEventDto(userId, post.getAuthorId(), postId));
+        if (isNew) {
+            events.publishEvent(NotificationEvent.postLiked(post, userId));
         }
         return getPostLikes(List.of(postId)).get(0);
     }
@@ -55,13 +55,16 @@ public class LikeService {
 
     @Transactional
     public LikesDto likeComment(long commentId) {
-        commentRepository.findById(commentId)
-                .map(Comment::getPost)
-                .filter(post -> post.isPublished() && !post.isDeleted())
+        UUID userId = userContext.getUserId();
+        Comment comment = commentRepository.findById(commentId)
+                .filter(found -> found.getPost().isPublished() && !found.getPost().isDeleted())
                 .orElseThrow(() -> new EntityNotFoundException(
                         String.format("CommentID: %d, doesn't exist", commentId)));
 
-        likeRepository.likeComment(commentId, userContext.getUserId());
+        boolean isNew = likeRepository.likeComment(commentId, userId) > 0;
+        if (isNew) {
+            events.publishEvent(NotificationEvent.commentLiked(comment, userId));
+        }
         return getCommentLikes(List.of(commentId)).get(0);
     }
 

@@ -10,12 +10,14 @@ import faang.school.postservice.mapper.CommentMapper;
 import faang.school.postservice.mapper.redis.RedisCommentMapper;
 import faang.school.postservice.model.Comment;
 import faang.school.postservice.model.Post;
+import faang.school.postservice.messaging.notification.NotificationEvent;
 import faang.school.postservice.messaging.publisher.KafkaCommentProducer;
 import faang.school.postservice.repository.CommentRepository;
 import faang.school.postservice.service.redis.CommentEventPublisher;
 import faang.school.postservice.validator.CommentValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +38,7 @@ public class CommentService {
     private final CommentEventPublisher redisCommentEventPublisher;
     private final RedisCommentMapper redisCommentMapper;
     private final KafkaCommentProducer kafkaCommentEventPublisher;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public CommentDto create(CommentDto commentDto){
@@ -50,6 +53,7 @@ public class CommentService {
 
         publishCommentCreationEvent(entity);
         publishKafkaCommentEvent(entity, EventAction.CREATE);
+        events.publishEvent(NotificationEvent.postCommented(entity));
 
         redisCacheService.updateOrCacheUser(redisCacheService.findUserBy(comment.getAuthorId()));
 

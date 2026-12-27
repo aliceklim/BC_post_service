@@ -1,11 +1,11 @@
 package faang.school.postservice.service;
 
 import faang.school.postservice.config.context.UserContext;
-import faang.school.postservice.dto.like.LikeEventDto;
 import faang.school.postservice.dto.like.LikesDto;
 import faang.school.postservice.exception.DataValidationException;
 import faang.school.postservice.exception.EntityNotFoundException;
-import faang.school.postservice.messaging.publisher.LikeEventPublisher;
+import faang.school.postservice.messaging.notification.NotificationEvent;
+import faang.school.postservice.messaging.notification.NotificationType;
 import faang.school.postservice.model.Comment;
 import faang.school.postservice.model.Post;
 import faang.school.postservice.repository.CommentRepository;
@@ -14,8 +14,11 @@ import faang.school.postservice.repository.LikeRepository.LatestLike;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.Collections;
 import java.util.List;
@@ -40,14 +43,14 @@ class LikeServiceTest {
     @Mock
     private PostService postService;
     @Mock
-    private LikeEventPublisher likeEventPublisher;
+    private ApplicationEventPublisher events;
     private final UserContext userContext = new UserContext();
     private LikeService likeService;
 
     @BeforeEach
     void setUp() {
         userContext.setUserId(ALICE);
-        likeService = new LikeService(likeRepository, commentRepository, postService, likeEventPublisher, userContext);
+        likeService = new LikeService(likeRepository, commentRepository, postService, events, userContext);
     }
 
     @Test
@@ -57,20 +60,36 @@ class LikeServiceTest {
         when(likeRepository.findLatestOfPosts(List.of(7L), ALICE, 5)).thenReturn(List.of(like(7, ALICE, 1, true)));
 
         assertEquals(new LikesDto(7, 1, true, List.of(ALICE)), likeService.likePost(7));
-        verify(likeEventPublisher).publish(new LikeEventDto(ALICE, BOB, 7L));
+        assertTold(NotificationType.POST_LIKED, 7L, null);
     }
 
     @Test
-    void tellsNobodyAboutRepeatedLikeOrOwnPost() {
+    void likesCommentAndTellsItsAuthor() {
+        Comment comment = Comment.builder().id(3).authorId(BOB).post(postOf(ALICE)).build();
+        when(commentRepository.findById(3L)).thenReturn(Optional.of(comment));
+        when(likeRepository.likeComment(3, ALICE)).thenReturn(1, 0);
+
+        likeService.likeComment(3);
+        likeService.likeComment(3);
+
+        assertTold(NotificationType.COMMENT_LIKED, 7L, 3L);
+    }
+
+    private void assertTold(NotificationType type, Long postId, Long commentId) {
+        ArgumentCaptor<NotificationEvent> event = ArgumentCaptor.forClass(NotificationEvent.class);
+        verify(events).publishEvent(event.capture());
+        assertEquals(new NotificationEvent(type, BOB, ALICE, postId, commentId, event.getValue().createdAt()),
+                event.getValue());
+    }
+
+    @Test
+    void tellsNobodyAboutRepeatedLike() {
         when(postService.findAlreadyPublishedAndNotDeletedPost(7)).thenReturn(Optional.of(postOf(BOB)));
-        when(postService.findAlreadyPublishedAndNotDeletedPost(8)).thenReturn(Optional.of(postOf(ALICE)));
         when(likeRepository.likePost(7, ALICE)).thenReturn(0);
-        when(likeRepository.likePost(8, ALICE)).thenReturn(1);
 
         likeService.likePost(7);
-        likeService.likePost(8);
 
-        verifyNoInteractions(likeEventPublisher);
+        verifyNoInteractions(events);
     }
 
     @Test
@@ -100,7 +119,7 @@ class LikeServiceTest {
     }
 
     private Post postOf(UUID authorId) {
-        return Post.builder().authorId(authorId).published(true).build();
+        return Post.builder().id(7L).authorId(authorId).published(true).build();
     }
 
     private LatestLike like(long targetId, UUID userId, long total, boolean likedByViewer) {

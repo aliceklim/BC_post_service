@@ -50,6 +50,7 @@ spring:
       port: 6379
       host: localhost
       channels:
+        # Also used for new posts and comments, because it is the only channel in RedisConfig
         like_channel:
           name: like-channel
         calculations_channel:
@@ -121,6 +122,10 @@ spring:
           queue-capacity: 1000
         util:
           posts-batch-size: 100
+
+# Read by notification_service
+notifications:
+  topic: notifications
 
 server:
   port: 8081
