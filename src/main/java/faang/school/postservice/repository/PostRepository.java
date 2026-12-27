@@ -19,6 +19,8 @@ public interface PostRepository extends CrudRepository<Post, Long> {
 
     List<Post> findByAuthorId(UUID authorId);
 
+    long countByAuthorIdAndPublishedTrueAndDeletedFalse(UUID authorId);
+
     List<Post> findByProjectId(long projectId);
 
     @Query("SELECT p FROM Post p LEFT JOIN FETCH p.likes WHERE p.projectId = :projectId")

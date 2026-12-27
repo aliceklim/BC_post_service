@@ -32,6 +32,13 @@ public interface LikeRepository extends CrudRepository<Like, Long> {
     @Query("DELETE FROM Like l WHERE l.comment.id = :commentId AND l.userId = :userId")
     void unlikeComment(long commentId, UUID userId);
 
+    @Query("""
+            SELECT COUNT(l) FROM Like l
+            WHERE l.post.authorId = :authorId AND l.post.published = true AND l.post.deleted = false
+            AND l.userId <> :authorId
+            """)
+    long countFromOthersOnPostsOf(UUID authorId);
+
     /** One row for each of the latest people who like the posts. Leaves out drafts and deleted posts. */
     @Query(value = """
             SELECT * FROM (

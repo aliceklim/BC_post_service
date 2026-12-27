@@ -7,6 +7,8 @@ import faang.school.postservice.exception.AlreadyDeletedException;
 import faang.school.postservice.exception.AlreadyPostedException;
 import faang.school.postservice.exception.EntityNotFoundException;
 import faang.school.postservice.mapper.PostMapperImpl;
+import faang.school.postservice.messaging.achievement.ActivityChanged;
+import faang.school.postservice.messaging.achievement.ActivityType;
 import faang.school.postservice.model.Post;
 import faang.school.postservice.model.redis.RedisPost;
 import faang.school.postservice.repository.PostRepository;
@@ -18,6 +20,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -48,6 +51,8 @@ class PostServiceTest {
     private PostMapperImpl postMapper;
     @Mock
     private PostValidator postValidator;
+    @Mock
+    private ApplicationEventPublisher events;
     @InjectMocks
     private PostService postService;
     private PostDto publishPostDto;
@@ -167,6 +172,7 @@ class PostServiceTest {
         verify(redisCacheService).mapPostToRedisPostAndSetDefaultVersion(any(Post.class));
         verify(redisCacheService).saveRedisPost(redisPost);
         verify(postEventTaskExecutor).execute(any(Runnable.class));
+        verify(events).publishEvent(new ActivityChanged(ActivityType.POSTS_PUBLISHED, authorId));
     }
 
     @Test
@@ -193,6 +199,9 @@ class PostServiceTest {
         verify(redisCacheService).findUserBy(authorId);
         verify(redisCacheService).updateOrCacheUser(userDto);
         verify(postEventTaskExecutor).execute(any(Runnable.class));
+        for (ActivityType type : ActivityType.values()) {
+            verify(events).publishEvent(new ActivityChanged(type, authorId));
+        }
     }
 
     @Test

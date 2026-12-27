@@ -11,6 +11,8 @@ import faang.school.postservice.dto.post.PostViewEvent;
 import faang.school.postservice.dto.user.UserDto;
 import faang.school.postservice.exception.*;
 import faang.school.postservice.mapper.PostMapper;
+import faang.school.postservice.messaging.achievement.ActivityChanged;
+import faang.school.postservice.messaging.achievement.ActivityType;
 import faang.school.postservice.messaging.publisher.KafkaPostProducer;
 import faang.school.postservice.messaging.publisher.KafkaPostViewProducer;
 import faang.school.postservice.model.redis.RedisPost;
@@ -21,6 +23,7 @@ import faang.school.postservice.validator.PostValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -47,6 +50,7 @@ public class PostService {
     private final ThreadPoolTaskExecutor threadPoolTaskExecutor;
     private final ModerationDictionary moderationDictionary;
     private final TextGearsAPIService textGearsAPIService;
+    private final ApplicationEventPublisher events;
 
     @Value("${post.moderation.scheduler.sublist-size}")
     private int sublistSize;
@@ -88,6 +92,7 @@ public class PostService {
         log.info("PostId={} was published successfully", post.getId());
 
         savePostAndAuthorToRedisAndSendEventToKafka(post);
+        events.publishEvent(new ActivityChanged(ActivityType.POSTS_PUBLISHED, post.getAuthorId()));
         return postMapper.toDto(post);
     }
 
@@ -135,6 +140,10 @@ public class PostService {
         log.info("PostId={} was soft-deleted successfully", postId);
 
         publishPostDeleteEventToKafka(post);
+        // Its likes and comments don't count any more either
+        for (ActivityType type : ActivityType.values()) {
+            events.publishEvent(new ActivityChanged(type, post.getAuthorId()));
+        }
 
         return postMapper.toDto(post);
     }

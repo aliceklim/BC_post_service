@@ -8,6 +8,8 @@ import faang.school.postservice.dto.kafka.EventAction;
 import faang.school.postservice.dto.redis.CommentEventDto;
 import faang.school.postservice.mapper.CommentMapper;
 import faang.school.postservice.mapper.redis.RedisCommentMapper;
+import faang.school.postservice.messaging.achievement.ActivityChanged;
+import faang.school.postservice.messaging.achievement.ActivityType;
 import faang.school.postservice.model.Comment;
 import faang.school.postservice.model.Post;
 import faang.school.postservice.messaging.notification.NotificationEvent;
@@ -54,6 +56,7 @@ public class CommentService {
         publishCommentCreationEvent(entity);
         publishKafkaCommentEvent(entity, EventAction.CREATE);
         events.publishEvent(NotificationEvent.postCommented(entity));
+        events.publishEvent(new ActivityChanged(ActivityType.POST_COMMENTS, post.getAuthorId()));
 
         redisCacheService.updateOrCacheUser(redisCacheService.findUserBy(comment.getAuthorId()));
 
@@ -85,6 +88,7 @@ public class CommentService {
         publishKafkaCommentEvent(comment, EventAction.DELETE);
 
         commentRepository.delete(comment);
+        events.publishEvent(new ActivityChanged(ActivityType.POST_COMMENTS, comment.getPost().getAuthorId()));
     }
 
     public Page<CommentDto> getCommentsByPost(Long postId, Pageable pageable) {

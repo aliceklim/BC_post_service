@@ -14,6 +14,8 @@ import faang.school.postservice.mapper.CommentMapper;
 import faang.school.postservice.mapper.CommentMapperImpl;
 import faang.school.postservice.mapper.redis.RedisCommentMapper;
 import faang.school.postservice.mapper.redis.RedisCommentMapperImpl;
+import faang.school.postservice.messaging.achievement.ActivityChanged;
+import faang.school.postservice.messaging.achievement.ActivityType;
 import faang.school.postservice.messaging.notification.NotificationEvent;
 import faang.school.postservice.messaging.notification.NotificationType;
 import faang.school.postservice.messaging.publisher.KafkaCommentProducer;
@@ -139,9 +141,10 @@ public class CommentServiceTest {
         verify(kafkaCommentEventPublisher).publish(commentPostEvent);
         verify(redisCacheService).findUserBy(authorId);
         verify(redisCacheService).updateOrCacheUser(userDto);
-        verify(events).publishEvent(argThat((NotificationEvent event) -> event.type() == NotificationType.POST_COMMENTED
+        verify(events).publishEvent(argThat((Object sent) -> sent instanceof NotificationEvent event && event.type() == NotificationType.POST_COMMENTED
                 && event.actorId().equals(authorId) && event.receiverId().equals(postAuthorId)
                 && event.postId().equals(postId) && event.commentId().equals(commentId)));
+        verify(events).publishEvent(new ActivityChanged(ActivityType.POST_COMMENTS, postAuthorId));
     }
 
     @Test

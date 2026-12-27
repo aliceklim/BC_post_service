@@ -9,6 +9,7 @@ import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.UUID;
 
 @Repository
 public interface CommentRepository extends CrudRepository<Comment, Long> {
@@ -18,6 +19,13 @@ public interface CommentRepository extends CrudRepository<Comment, Long> {
 
     @Query("SELECT c FROM Comment c WHERE c.verified IS NULL")
     List<Comment> findUnverifiedComments();
+
+    @Query("""
+            SELECT COUNT(c) FROM Comment c
+            WHERE c.post.authorId = :authorId AND c.post.published = true AND c.post.deleted = false
+            AND c.authorId <> :authorId
+            """)
+    long countFromOthersOnPostsOf(UUID authorId);
 
     Page<Comment> findAllByPostId(Long postId, Pageable pageable);
 }

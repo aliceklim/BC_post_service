@@ -4,6 +4,8 @@ import faang.school.postservice.config.context.UserContext;
 import faang.school.postservice.dto.like.LikesDto;
 import faang.school.postservice.exception.DataValidationException;
 import faang.school.postservice.exception.EntityNotFoundException;
+import faang.school.postservice.messaging.achievement.ActivityChanged;
+import faang.school.postservice.messaging.achievement.ActivityType;
 import faang.school.postservice.messaging.notification.NotificationEvent;
 import faang.school.postservice.model.Comment;
 import faang.school.postservice.model.Post;
@@ -43,6 +45,7 @@ public class LikeService {
         boolean isNew = likeRepository.likePost(postId, userId) > 0;
         if (isNew) {
             events.publishEvent(NotificationEvent.postLiked(post, userId));
+            events.publishEvent(new ActivityChanged(ActivityType.POST_LIKES, post.getAuthorId()));
         }
         return getPostLikes(List.of(postId)).get(0);
     }
@@ -50,6 +53,8 @@ public class LikeService {
     @Transactional
     public LikesDto unlikePost(long postId) {
         likeRepository.unlikePost(postId, userContext.getUserId());
+        postService.findAlreadyPublishedAndNotDeletedPost(postId).ifPresent(post ->
+                events.publishEvent(new ActivityChanged(ActivityType.POST_LIKES, post.getAuthorId())));
         return getPostLikes(List.of(postId)).get(0);
     }
 

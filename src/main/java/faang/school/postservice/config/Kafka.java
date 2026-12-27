@@ -94,7 +94,7 @@ public class Kafka {
     }
 
     @Bean
-    public KafkaTemplate<String, Object> kafkaTemplate() {
+    public BackgroundKafkaTemplate kafkaTemplate() {
         return new BackgroundKafkaTemplate(producerFactory());
     }
 

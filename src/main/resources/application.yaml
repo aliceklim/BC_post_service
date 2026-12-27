@@ -127,6 +127,10 @@ spring:
 notifications:
   topic: notifications
 
+# Read by achievement_service
+achievements:
+  topic: activity-totals
+
 server:
   port: 8081
 

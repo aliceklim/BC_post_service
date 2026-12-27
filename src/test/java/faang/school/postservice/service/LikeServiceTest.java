@@ -4,6 +4,8 @@ import faang.school.postservice.config.context.UserContext;
 import faang.school.postservice.dto.like.LikesDto;
 import faang.school.postservice.exception.DataValidationException;
 import faang.school.postservice.exception.EntityNotFoundException;
+import faang.school.postservice.messaging.achievement.ActivityChanged;
+import faang.school.postservice.messaging.achievement.ActivityType;
 import faang.school.postservice.messaging.notification.NotificationEvent;
 import faang.school.postservice.messaging.notification.NotificationType;
 import faang.school.postservice.model.Comment;
@@ -27,6 +29,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -61,6 +64,17 @@ class LikeServiceTest {
 
         assertEquals(new LikesDto(7, 1, true, List.of(ALICE)), likeService.likePost(7));
         assertTold(NotificationType.POST_LIKED, 7L, null);
+        verify(events).publishEvent(new ActivityChanged(ActivityType.POST_LIKES, BOB));
+    }
+
+    @Test
+    void unlikingChangesTheAuthorsTotal() {
+        when(postService.findAlreadyPublishedAndNotDeletedPost(7)).thenReturn(Optional.of(postOf(BOB)));
+
+        likeService.unlikePost(7);
+
+        verify(likeRepository).unlikePost(7, ALICE);
+        verify(events).publishEvent(new ActivityChanged(ActivityType.POST_LIKES, BOB));
     }
 
     @Test
@@ -76,10 +90,12 @@ class LikeServiceTest {
     }
 
     private void assertTold(NotificationType type, Long postId, Long commentId) {
-        ArgumentCaptor<NotificationEvent> event = ArgumentCaptor.forClass(NotificationEvent.class);
-        verify(events).publishEvent(event.capture());
-        assertEquals(new NotificationEvent(type, BOB, ALICE, postId, commentId, event.getValue().createdAt()),
-                event.getValue());
+        ArgumentCaptor<Object> all = ArgumentCaptor.forClass(Object.class);
+        verify(events, atLeastOnce()).publishEvent(all.capture());
+        List<NotificationEvent> told = all.getAllValues().stream()
+                .filter(NotificationEvent.class::isInstance).map(NotificationEvent.class::cast).toList();
+        assertEquals(1, told.size());
+        assertEquals(new NotificationEvent(type, BOB, ALICE, postId, commentId, told.get(0).createdAt()), told.get(0));
     }
 
     @Test

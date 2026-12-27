@@ -10,6 +10,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /**
  * Sends messages in the background and in order. The normal template can wait a minute when Kafka is off,
@@ -28,9 +29,14 @@ public class BackgroundKafkaTemplate extends KafkaTemplate<String, Object> {
 
     @Override
     public CompletableFuture<SendResult<String, Object>> send(String topic, Object message) {
+        return sendCounted(topic, () -> message);
+    }
+
+    /** Also creates the message in the background, for messages that need a database query. */
+    public CompletableFuture<SendResult<String, Object>> sendCounted(String topic, Supplier<?> message) {
         CompletableFuture<SendResult<String, Object>> result;
         try {
-            result = CompletableFuture.supplyAsync(() -> super.send(topic, message), sender)
+            result = CompletableFuture.supplyAsync(() -> super.send(topic, message.get()), sender)
                     .thenCompose(sent -> sent);
         } catch (RejectedExecutionException e) {
             result = CompletableFuture.failedFuture(e);
