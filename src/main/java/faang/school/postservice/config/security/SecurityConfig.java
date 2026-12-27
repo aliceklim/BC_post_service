@@ -36,9 +36,11 @@ public class SecurityConfig {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/feed",
+                                "/api/v1/posts/likes",
                                 "/api/v1/posts/*",
                                 "/api/v1/posts/drafts/users/*",
                                 "/api/v1/posts/all/author/*/published",
+                                "/api/v1/comments/likes",
                                 "/api/v1/comments/*").hasRole("USER")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/posts/drafts",
@@ -46,7 +48,12 @@ public class SecurityConfig {
                                 "/api/v1/comments/new").hasRole("USER")
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/v1/posts/edit",
-                                "/api/v1/posts/*/soft-delete").hasRole("USER")
+                                "/api/v1/posts/*/soft-delete",
+                                "/api/v1/posts/*/like",
+                                "/api/v1/comments/*/like").hasRole("USER")
+                        .requestMatchers(HttpMethod.DELETE,
+                                "/api/v1/posts/*/like",
+                                "/api/v1/comments/*/like").hasRole("USER")
                         // Heavy work for all users, so people can't start it
                         .requestMatchers(HttpMethod.POST, "/api/v1/heat-feed").hasRole("SERVICE")
                         .anyRequest().denyAll())

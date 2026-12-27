@@ -1,26 +1,106 @@
 package faang.school.postservice.service;
 
-import faang.school.postservice.dto.like.LikeDto;
+import faang.school.postservice.config.context.UserContext;
 import faang.school.postservice.dto.like.LikeEventDto;
-import faang.school.postservice.dto.post.PostDto;
+import faang.school.postservice.dto.like.LikesDto;
+import faang.school.postservice.exception.DataValidationException;
+import faang.school.postservice.exception.EntityNotFoundException;
 import faang.school.postservice.messaging.publisher.LikeEventPublisher;
+import faang.school.postservice.model.Comment;
+import faang.school.postservice.model.Post;
+import faang.school.postservice.repository.CommentRepository;
+import faang.school.postservice.repository.LikeRepository;
+import faang.school.postservice.repository.LikeRepository.LatestLike;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
+import static java.util.stream.Collectors.groupingBy;
+
+/** Everyone can like each published post, and each comment on it, once. */
 @Service
 @RequiredArgsConstructor
 public class LikeService {
+    private static final int LATEST_PEOPLE = 5;
+    private static final int MAX_IDS = 100;
+
+    private final LikeRepository likeRepository;
+    private final CommentRepository commentRepository;
     private final PostService postService;
     private final LikeEventPublisher likeEventPublisher;
+    private final UserContext userContext;
 
     @Transactional
-    public LikeDto likePost(LikeDto likeDto, UUID currentUserId) {
-        PostDto currentPost = postService.getPostById(likeDto.getPostId());
-        LikeEventDto like = new LikeEventDto(likeDto.getUserId(),currentPost.getAuthorId(),likeDto.getPostId());
-        likeEventPublisher.publish(like);
-        return null;
+    public LikesDto likePost(long postId) {
+        UUID userId = userContext.getUserId();
+        Post post = postService.findAlreadyPublishedAndNotDeletedPost(postId)
+                .orElseThrow(() -> new EntityNotFoundException(String.format("PostID: %d, doesn't exist", postId)));
+
+        boolean isNew = likeRepository.likePost(postId, userId) > 0;
+        if (isNew && !userId.equals(post.getAuthorId())) {
+            likeEventPublisher.publish(new LikeEventDto(userId, post.getAuthorId(), postId));
+        }
+        return getPostLikes(List.of(postId)).get(0);
+    }
+
+    @Transactional
+    public LikesDto unlikePost(long postId) {
+        likeRepository.unlikePost(postId, userContext.getUserId());
+        return getPostLikes(List.of(postId)).get(0);
+    }
+
+    @Transactional
+    public LikesDto likeComment(long commentId) {
+        commentRepository.findById(commentId)
+                .map(Comment::getPost)
+                .filter(post -> post.isPublished() && !post.isDeleted())
+                .orElseThrow(() -> new EntityNotFoundException(
+                        String.format("CommentID: %d, doesn't exist", commentId)));
+
+        likeRepository.likeComment(commentId, userContext.getUserId());
+        return getCommentLikes(List.of(commentId)).get(0);
+    }
+
+    @Transactional
+    public LikesDto unlikeComment(long commentId) {
+        likeRepository.unlikeComment(commentId, userContext.getUserId());
+        return getCommentLikes(List.of(commentId)).get(0);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LikesDto> getPostLikes(List<Long> postIds) {
+        validateAmount(postIds);
+        return toDtos(postIds, likeRepository.findLatestOfPosts(postIds, userContext.getUserId(), LATEST_PEOPLE));
+    }
+
+    @Transactional(readOnly = true)
+    public List<LikesDto> getCommentLikes(List<Long> commentIds) {
+        validateAmount(commentIds);
+        return toDtos(commentIds,
+                likeRepository.findLatestOfComments(commentIds, userContext.getUserId(), LATEST_PEOPLE));
+    }
+
+    private void validateAmount(List<Long> ids) {
+        if (ids.isEmpty() || ids.size() > MAX_IDS) {
+            throw new DataValidationException(String.format("Ask for 1 to %d IDs at a time", MAX_IDS));
+        }
+    }
+
+    /** Things without likes, hidden or unknown, all get the same answer: 0 likes. */
+    private List<LikesDto> toDtos(List<Long> ids, List<LatestLike> latestLikes) {
+        Map<Long, List<LatestLike>> likesById = latestLikes.stream().collect(groupingBy(LatestLike::getTargetId));
+        return ids.stream().distinct().map(id -> {
+            List<LatestLike> likes = likesById.getOrDefault(id, List.of());
+            if (likes.isEmpty()) {
+                return new LikesDto(id, 0, false, List.of());
+            }
+            LatestLike latest = likes.get(0);
+            return new LikesDto(id, latest.getTotal(), latest.getLikedByViewer(),
+                    likes.stream().map(LatestLike::getUserId).toList());
+        }).toList();
     }
 }
