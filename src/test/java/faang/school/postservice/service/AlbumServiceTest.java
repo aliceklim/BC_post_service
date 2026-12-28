@@ -2,428 +2,207 @@ package faang.school.postservice.service;
 
 import faang.school.postservice.client.UserServiceClient;
 import faang.school.postservice.config.context.UserContext;
-import faang.school.postservice.dto.album.*;
+import faang.school.postservice.dto.album.AlbumDto;
+import faang.school.postservice.dto.album.SaveAlbumDto;
 import faang.school.postservice.dto.user.UserDto;
+import faang.school.postservice.exception.ActionNotPermittedException;
 import faang.school.postservice.exception.DataValidationException;
 import faang.school.postservice.exception.EntityNotFoundException;
-import faang.school.postservice.filter.album_filter.AlbumAuthorIdFilter;
-import faang.school.postservice.filter.album_filter.AlbumCreatedAtFilter;
-import faang.school.postservice.filter.album_filter.AlbumFilter;
-import faang.school.postservice.filter.album_filter.AlbumTitleFilter;
-import faang.school.postservice.mapper.AlbumMapperImpl;
-import faang.school.postservice.model.album.Album;
+import faang.school.postservice.mapper.PostMapper;
 import faang.school.postservice.model.Post;
+import faang.school.postservice.model.album.Album;
 import faang.school.postservice.model.album.AlbumVisibility;
 import faang.school.postservice.repository.AlbumRepository;
+import faang.school.postservice.repository.AlbumRepository.AlbumSize;
 import faang.school.postservice.repository.PostRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.dao.DataIntegrityViolationException;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Stream;
 import java.util.UUID;
 
+import static faang.school.postservice.model.album.AlbumVisibility.ALL_USERS;
+import static faang.school.postservice.model.album.AlbumVisibility.ONLY_AUTHOR;
+import static faang.school.postservice.model.album.AlbumVisibility.ONLY_SUBSCRIBERS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class AlbumServiceTest {
+    private static final UUID ALICE = new UUID(0L, 1L);
+    private static final UUID BOB = new UUID(0L, 2L);
+    private static final SaveAlbumDto KAFKA = new SaveAlbumDto(" Kafka ", " ", ALL_USERS);
+
     @Mock
     private AlbumRepository albumRepository;
     @Mock
-    private UserServiceClient userServiceClient;
-    @Spy
-    private AlbumMapperImpl albumMapper;
-    @Mock
-    private UserContext userContext;
-    @Mock
     private PostRepository postRepository;
-    @InjectMocks
-    private AlbumService albumService;
-    private Album album1;
-    private Album album2;
-    private Album album3;
-    private Album album4;
-    private List<AlbumFilter> albumFilter = new ArrayList<>();
+    @Mock
+    private PostMapper postMapper;
+    @Mock
+    private UserServiceClient userServiceClient;
+    private final UserContext userContext = new UserContext();
+    private AlbumService service;
 
     @BeforeEach
     void setUp() {
-        album1 = Album.builder().id(1L).title("title").authorId(new UUID(0L, 1L)).createdAt(LocalDateTime.MIN).updatedAt(LocalDateTime.MAX).build();
-        album2 = Album.builder().id(1L).title(" ").authorId(new UUID(0L, 1L)).createdAt(LocalDateTime.MIN).updatedAt(LocalDateTime.MAX).build();
-        album3 = Album.builder().id(1L).title("title").authorId(new UUID(0L, 1L)).createdAt(LocalDateTime.MIN).updatedAt(LocalDateTime.MAX).build();
-        album4 = Album.builder().id(1L).title("title").authorId(new UUID(0L, 2L)).createdAt(LocalDateTime.MIN).updatedAt(LocalDateTime.MAX).build();
-
-        albumFilter.add(new AlbumAuthorIdFilter());
-        albumFilter.add(new AlbumTitleFilter());
-        albumFilter.add(new AlbumCreatedAtFilter());
-        albumFilter.add(new AlbumCreatedAtFilter());
+        service = new AlbumService(albumRepository, postRepository, postMapper, userServiceClient, userContext);
+        userContext.setUserId(ALICE);
+        when(albumRepository.saveAndFlush(any())).thenAnswer(call -> {
+            Album album = call.getArgument(0);
+            album.setId(1L);
+            return album;
+        });
     }
 
     @Test
-    void testCreateAlbum_DataValidationException() {
-        AlbumCreateDto albumCreateDto = AlbumCreateDto.builder().description("description").title("title").authorId(new UUID(0L, 1L)).build();
-        assertThrows(DataValidationException.class, () -> albumService.createAlbum(albumCreateDto));
+    void createsAlbumForLoggedInUser() {
+        AlbumDto created = service.create(KAFKA);
+
+        assertEquals("Kafka", created.title());
+        assertNull(created.description());
+        assertEquals(ALICE, created.authorId());
+        assertEquals(0, created.postCount());
     }
 
     @Test
-    void testCreateAlbumUser_DataValidationException() {
-        AlbumCreateDto albumCreateDto = AlbumCreateDto.builder().description("description").title("title").authorId(new UUID(0L, 1L)).build();
+    void refusesSameTitleAndTooManyAlbums() {
+        doThrow(new DataIntegrityViolationException("duplicate")).when(albumRepository).saveAndFlush(any());
+        assertEquals("You already have an album with this title",
+                assertThrows(DataValidationException.class, () -> service.create(KAFKA)).getMessage());
 
-        when(userServiceClient.getUser(albumCreateDto.getAuthorId())).thenReturn(UserDto.builder().id(new UUID(0L, 1L)).build());
-        when(albumRepository.existsByTitleAndAuthorId(albumCreateDto.getTitle(), albumCreateDto.getAuthorId())).thenReturn(true);
-
-        assertThrows(IllegalArgumentException.class, () -> albumService.createAlbum(albumCreateDto));
+        when(albumRepository.countByAuthorId(ALICE)).thenReturn(100L);
+        assertEquals("You can have at most 100 albums",
+                assertThrows(DataValidationException.class, () -> service.create(KAFKA)).getMessage());
     }
 
     @Test
-    void testCreateAlbum() {
-        Album album = Album.builder().id(1L).build();
-        AlbumDto albumDto = AlbumDto.builder().id(1L).build();
-        AlbumCreateDto albumCreateDto = AlbumCreateDto.builder().description("description").title("title").authorId(new UUID(0L, 1L)).build();
+    void showsStrangersOnlyPublicAlbums() {
+        givenAlbumsOfBob();
+        followersOfBob(List.of());
 
-        when(userServiceClient.getUser(albumCreateDto.getAuthorId())).thenReturn(UserDto.builder().id(new UUID(0L, 1L)).build());
-        when(albumRepository.existsByTitleAndAuthorId(anyString(), any())).thenReturn(false);
-
-        when(albumMapper.toAlbumCreate(albumCreateDto)).thenReturn(album);
-        when(albumMapper.toAlbumDto(album)).thenReturn(albumDto);
-        when(albumRepository.save(album)).thenReturn(album);
-
-        albumService.createAlbum(albumCreateDto);
-        verify(albumRepository, times(1)).save(any());
+        assertEquals(List.of(1L), service.getAlbumsOf(BOB).stream().map(AlbumDto::id).toList());
+        assertThrows(EntityNotFoundException.class, () -> service.getAlbum(2));
+        assertThrows(EntityNotFoundException.class, () -> service.getPosts(2));
+        assertThrows(EntityNotFoundException.class, () -> service.getPosts(3));
     }
 
     @Test
-    void testAddPostToAlbum_EntityNotFoundException() {
-        when(albumRepository.findById(1L)).thenReturn(Optional.empty());
-        assertThrows(EntityNotFoundException.class, () -> albumService.addPostToAlbum(1L, 1L));
+    void showsFollowersTheirAlbumsButNotPrivateOnes() {
+        givenAlbumsOfBob();
+        followersOfBob(List.of(ALICE));
+
+        assertEquals(List.of(1L, 2L), service.getAlbumsOf(BOB).stream().map(AlbumDto::id).toList());
+        assertEquals(2, service.getAlbum(2).id());
+        assertThrows(EntityNotFoundException.class, () -> service.getAlbum(3));
     }
 
     @Test
-    void testAddPostToAlbum_DataValidationException() {
-        when(albumRepository.findById(1L)).thenReturn(Optional.of(Album.builder().id(1L).build()));
-        when(userContext.getUserId()).thenReturn(new UUID(0L, 1L));
+    void showsAuthorEverythingWithoutAskingForFollowers() {
+        givenAlbumsOfBob();
+        userContext.setUserId(BOB);
 
-        assertThrows(DataValidationException.class, () -> albumService.addPostToAlbum(1L, 1L));
+        assertEquals(3, service.getAlbumsOf(BOB).size());
+        assertEquals(3, service.getAlbum(3).id());
+        assertEquals(2, service.getAlbum(2).id());
+        verifyNoInteractions(userServiceClient);
     }
 
     @Test
-    void testAddPostToAlbum_EntityNotFoundExceptionTwo() {
-        when(albumRepository.findById(1L)).thenReturn(Optional.of(Album.builder().id(1L).build()));
-        when(postRepository.findById(1L)).thenReturn(Optional.empty());
+    void onlyAuthorCanChangeAlbum() {
+        givenAlbumsOfBob();
+        followersOfBob(List.of());
 
-        assertThrows(EntityNotFoundException.class, () -> albumService.addPostToAlbum(1L, 1L));
+        assertThrows(ActionNotPermittedException.class, () -> service.update(1, KAFKA));
+        assertThrows(ActionNotPermittedException.class, () -> service.delete(1));
+        assertThrows(ActionNotPermittedException.class, () -> service.addPost(1, 7));
+        assertThrows(ActionNotPermittedException.class, () -> service.removePost(1, 7));
+        // Does not even tell that the private album exists
+        assertThrows(EntityNotFoundException.class, () -> service.delete(3));
+
+        verify(albumRepository, never()).saveAndFlush(any());
+        verify(albumRepository, never()).delete(any());
+        verify(albumRepository, never()).addPost(anyLong(), anyLong());
+        verify(albumRepository, never()).removePost(anyLong(), anyLong());
     }
 
     @Test
-    void testAddPostToAlbum_DataValidationExceptionTwo() {
-        when(albumRepository.findById(1L)).thenReturn(Optional.of(Album.builder().id(1L).build()));
-        when(postRepository.findById(1L)).thenReturn(Optional.of(Post.builder().id(1L).albums(List.of(Album.builder().id(1L).build())).build()));
+    void addsOnlyOwnPublishedPosts() {
+        givenAlbumsOfBob();
+        userContext.setUserId(BOB);
+        when(postRepository.findPublishedAndNotDeletedBy(7)).thenReturn(post(7, BOB));
+        when(postRepository.findPublishedAndNotDeletedBy(8)).thenReturn(post(8, ALICE));
 
-        assertThrows(DataValidationException.class, () -> albumService.addPostToAlbum(1L, 1L));
+        service.addPost(1, 7);
+        verify(albumRepository).addPost(1, 7);
+
+        assertThrows(ActionNotPermittedException.class, () -> service.addPost(1, 8));
+        // A draft, a deleted post or an unknown one
+        assertThrows(EntityNotFoundException.class, () -> service.addPost(1, 9));
+        verify(albumRepository, never()).addPost(1, 8);
+        verify(albumRepository, never()).addPost(1, 9);
     }
 
     @Test
-    void testAddPostToAlbum() {
-        Album album = Album.builder().id(2L).posts(new ArrayList<>(List.of(Post.builder().id(1L).albums(new ArrayList<>()).build()))).build();
-        Album album2 = Album.builder().id(2L).posts(new ArrayList<>()).build();
-        Post post = Post.builder().id(1L).albums(new ArrayList<>()).build();
+    void refusesTooManyPosts() {
+        givenAlbumsOfBob();
+        userContext.setUserId(BOB);
+        when(postRepository.findPublishedAndNotDeletedBy(7)).thenReturn(post(7, BOB));
 
-        when(albumRepository.findById(2L)).thenReturn(Optional.of(album2));
-        when(postRepository.findById(1L)).thenReturn(Optional.of(post));
-        when(albumRepository.save(any())).thenReturn(album);
-
-        albumService.addPostToAlbum(2L, 1L);
-        verify(albumRepository).save(album);
+        when(albumRepository.countPosts(List.of(1L))).thenReturn(List.of(size(1, 100)));
+        service.addPost(1, 7);
+        when(albumRepository.countPosts(List.of(1L))).thenReturn(List.of(size(1, 101)));
+        assertThrows(DataValidationException.class, () -> service.addPost(1, 7));
     }
 
-    @Test
-    void testDeletePostFromAlbum_EntityNotFoundException() {
-        when(albumRepository.findById(1L)).thenReturn(Optional.empty());
-        assertThrows(EntityNotFoundException.class, () -> albumService.deletePostFromAlbum(1L, 1L));
+    private void givenAlbumsOfBob() {
+        List<Album> albums = List.of(album(1, ALL_USERS), album(2, ONLY_SUBSCRIBERS), album(3, ONLY_AUTHOR));
+        when(albumRepository.findAllByAuthorIdOrderByCreatedAtDescIdDesc(BOB)).thenReturn(albums);
+        for (Album album : albums) {
+            when(albumRepository.findById(album.getId())).thenReturn(Optional.of(album));
+            when(albumRepository.findAndLock(album.getId())).thenReturn(Optional.of(album));
+        }
     }
 
-    @Test
-    void testDeletePostFromAlbum_DataValidationException() {
-        when(albumRepository.findById(1L)).thenReturn(Optional.of(Album.builder().id(1L).build()));
-        when(userContext.getUserId()).thenReturn(new UUID(0L, 1L));
-
-        assertThrows(DataValidationException.class, () -> albumService.deletePostFromAlbum(1L, 1L));
+    private void followersOfBob(List<UUID> followerIds) {
+        when(userServiceClient.getUser(BOB)).thenReturn(UserDto.builder().id(BOB).followerIds(followerIds).build());
     }
 
-    @Test
-    void testDeletePostFromAlbum() {
-        Post post = Post.builder().id(1L).build();
-        Album album = Album.builder().id(1L).posts(new ArrayList<>(List.of(post))).build();
-        Album album2 = Album.builder().id(1L).posts(new ArrayList<>()).build();
-
-        when(albumRepository.findById(1L)).thenReturn(Optional.of(album));
-
-        albumService.deletePostFromAlbum(1L, 1L);
-        verify(albumRepository).save(album2);
+    private static Album album(long id, AlbumVisibility visibility) {
+        return Album.builder().id(id).title("Album " + id).authorId(BOB).visibility(visibility).build();
     }
 
-    @Test
-    void testAddAlbumToFavorites_EntityNotFoundException() {
-        when(albumRepository.findById(1L)).thenReturn(Optional.empty());
-        assertThrows(EntityNotFoundException.class, () -> albumService.addAlbumToFavorites(1L));
+    private static Optional<Post> post(long id, UUID authorId) {
+        return Optional.of(Post.builder().id(id).authorId(authorId).published(true).build());
     }
 
-    @Test
-    void testAddAlbumToFavorites() {
-        UserDto userDto = UserDto.builder().id(new UUID(0L, 1L)).build();
-        Album album = Album.builder().id(1L).build();
+    private static AlbumSize size(long albumId, long posts) {
+        return new AlbumSize() {
+            @Override
+            public long getAlbumId() {
+                return albumId;
+            }
 
-        when(albumRepository.findById(1L)).thenReturn(Optional.of(album));
-        when(userContext.getUserId()).thenReturn(new UUID(0L, 1L));
-
-        albumService.addAlbumToFavorites(1L);
-        verify(albumRepository, times(1)).addAlbumToFavorites(album.getId(), userDto.getId());
-    }
-
-    @Test
-    void testDeleteAlbumFromFavorites_EntityNotFoundException() {
-        when(albumRepository.findById(1L)).thenReturn(Optional.empty());
-        assertThrows(EntityNotFoundException.class, () -> albumService.deleteAlbumFromFavorites(1L));
-    }
-
-    @Test
-    void testDeleteAlbumFromFavorites() {
-        UserDto userDto = UserDto.builder().id(new UUID(0L, 1L)).build();
-        Album album = Album.builder().id(1L).build();
-
-        when(albumRepository.findById(1L)).thenReturn(Optional.of(album));
-        when(userContext.getUserId()).thenReturn(new UUID(0L, 1L));
-
-        albumService.deleteAlbumFromFavorites(1L);
-        verify(albumRepository, times(1)).deleteAlbumFromFavorites(album.getId(), userDto.getId());
-    }
-
-    @Test
-    void testFindAlbumById_EntityNotFoundException() {
-        when(albumRepository.findById(1L)).thenReturn(Optional.empty());
-        assertThrows(EntityNotFoundException.class, () -> albumService.findAlbumById(1L));
-    }
-
-    @Test
-    void testFindAlbumById_UserIsNotAuthor() {
-        AlbumDto albumDto = AlbumDto.builder().id(1L).authorId(new UUID(0L, 0L)).postsId(List.of()).build();
-
-        when(userContext.getUserId()).thenReturn(new UUID(0L, 1L));
-        when(albumRepository.findById(1L)).thenReturn(Optional.of(Album.builder().authorId(new UUID(0L, 0L)).id(1L).build()));
-
-        assertEquals(albumDto, albumService.findAlbumById(1L));
-    }
-
-    @Test
-    void testFindAlbumById_UserIsAuthor() {
-        AuthorAlbumDto albumDto = AuthorAlbumDto.builder()
-                .id(1L)
-                .authorId(new UUID(0L, 0L))
-                .postsId(List.of())
-                .visibility(AlbumVisibility.ALL_USERS)
-                .build();
-
-        when(userContext.getUserId()).thenReturn(new UUID(0L, 0L));
-        when(albumRepository.findById(1L)).thenReturn(Optional.of(Album.builder().authorId(new UUID(0L, 0L)).id(1L).build()));
-
-        assertEquals(albumDto, albumService.findAlbumById(1L));
-    }
-
-    @Test
-    void testFindAListOfAllYourAlbums() {
-        when(userContext.getUserId()).thenReturn(new UUID(0L, 1L));
-        when(albumRepository.findByAuthorId(new UUID(0L, 1L))).thenReturn(Stream.of(
-                album1, album2, album3, album4));
-        albumService = new AlbumService(albumRepository, userServiceClient, albumMapper, userContext, postRepository, albumFilter);
-
-        List<AlbumDtoResponse> albumByStatus = albumService.findAListOfAllYourAlbums(
-                AlbumFilterDto.builder().title("title").authorId(new UUID(0L, 1L)).createdAt(LocalDateTime.MIN).updatedAt(LocalDateTime.MAX).build());
-        assertEquals(2, albumByStatus.size());
-    }
-
-    @Test
-    void testFindListOfAllAlbumsInTheSystem() {
-        when(albumRepository.findAll()).thenReturn(List.of(
-                album1, album2, album3, album4));
-        albumService = new AlbumService(albumRepository, userServiceClient, albumMapper, userContext, postRepository, albumFilter);
-
-        List<AlbumDtoResponse> albumByStatus = albumService.findListOfAllAlbumsInTheSystem(
-                AlbumFilterDto.builder().title("title").authorId(new UUID(0L, 1L)).createdAt(LocalDateTime.MIN).updatedAt(LocalDateTime.MAX).build());
-        assertEquals(2, albumByStatus.size());
-    }
-
-    @Test
-    void testFindAListOfAllYourFavoriteAlbums() {
-        when(userContext.getUserId()).thenReturn(new UUID(0L, 1L));
-        when(albumRepository.findFavoriteAlbumsByUserId(new UUID(0L, 1L))).thenReturn(Stream.of(
-                album1, album2, album3, album4));
-        albumService = new AlbumService(albumRepository, userServiceClient, albumMapper, userContext, postRepository, albumFilter);
-
-        List<AlbumDtoResponse> albumByStatus = albumService.findAListOfAllYourFavoriteAlbums(
-                AlbumFilterDto.builder().title("title").authorId(new UUID(0L, 1L)).createdAt(LocalDateTime.MIN).updatedAt(LocalDateTime.MAX).build());
-        assertEquals(2, albumByStatus.size());
-    }
-
-    @Test
-    void testUpdateAlbumAuthorEntityNotFoundException() {
-        AlbumUpdateDto albumUpdateDto = AlbumUpdateDto.builder().title("title").description("description").build();
-
-        when(albumRepository.findById(1L)).thenReturn(Optional.empty());
-
-        assertThrows(EntityNotFoundException.class, () -> albumService.updateAlbumAuthor(1L, albumUpdateDto));
-    }
-
-    @Test
-    void testUpdateAlbumAuthorDataValidationException() {
-        AlbumUpdateDto albumUpdateDto = AlbumUpdateDto.builder().title("title").description("description").build();
-
-        when(albumRepository.findById(1L)).thenReturn(Optional.of(Album.builder().id(1L).build()));
-        when(userContext.getUserId()).thenReturn(new UUID(0L, 1L));
-
-        assertThrows(DataValidationException.class, () -> albumService.updateAlbumAuthor(1L, albumUpdateDto));
-    }
-
-    @Test
-    void testUpdateAlbumAuthor() {
-        AlbumUpdateDto albumUpdateDto = AlbumUpdateDto.builder().title("title").description("description").build();
-
-        when(albumRepository.findById(1L)).thenReturn(Optional.of(Album.builder().id(1L).build()));
-
-        albumService.updateAlbumAuthor(1L, albumUpdateDto);
-        verify(albumRepository, times(1)).save(any());
-    }
-
-    @Test
-    void testDeleteAlbumFromEntityNotFoundException() {
-        when(albumRepository.findById(1L)).thenReturn(Optional.empty());
-        assertThrows(EntityNotFoundException.class, () -> albumService.deleteAlbum(1L));
-    }
-
-    @Test
-    void testDeleteAlbumFromDataValidationException() {
-        Album album = Album.builder().id(1L).build();
-
-        when(albumRepository.findById(1L)).thenReturn(Optional.of(album));
-        when(userContext.getUserId()).thenReturn(new UUID(0L, 1L));
-
-        assertThrows(DataValidationException.class, () -> albumService.deleteAlbum(1L));
-    }
-
-    @Test
-    void testDeleteAlbum() {
-        when(albumRepository.findById(1L)).thenReturn(Optional.of(Album.builder().id(1L).build()));
-
-        albumService.deleteAlbum(1L);
-        verify(albumRepository, times(1)).delete(any());
-    }
-
-    @Test
-    void testFindListOfAllAlbumsInTheSystem_visibilityFiltrationFunctional() {
-        album3.setUsersWithAccessIds(List.of(new UUID(0L, 2L), new UUID(0L, 3L)));
-        album2.setTitle("title");
-        UserDto author = UserDto.builder()
-                .id(new UUID(0L, 1L)).followerIds(List.of(new UUID(0L, 2L), new UUID(0L, 3L)))
-                .build();
-
-        album1.setVisibility(AlbumVisibility.ONLY_SUBSCRIBERS);
-        album2.setVisibility(AlbumVisibility.ONLY_AUTHOR);
-        album3.setVisibility(AlbumVisibility.ONLY_SELECTED_BY_AUTHOR);
-        album4.setVisibility(AlbumVisibility.ALL_USERS);
-
-        when(userContext.getUserId()).thenReturn(new UUID(0L, 4L));
-        when(userServiceClient.getUser(any())).thenReturn(author);
-        when(albumRepository.findAll()).thenReturn(List.of(
-                album1, album2, album3, album4));
-
-        albumService = new AlbumService(albumRepository, userServiceClient, albumMapper, userContext, postRepository, albumFilter);
-
-        List<AlbumDtoResponse> filteredAlbums = albumService.findListOfAllAlbumsInTheSystem(AlbumFilterDto.builder().title("title").build());
-        assertEquals(1, filteredAlbums.size());
-    }
-
-    @Test
-    void testFindListOfAllAlbumsInTheSystem_visibilityFiltrationFunctional_TheUserIsAuthor() {
-        album3.setUsersWithAccessIds(List.of(new UUID(0L, 2L), new UUID(0L, 3L)));
-        album2.setTitle("title");
-        UserDto author = UserDto.builder()
-                .id(new UUID(0L, 1L)).followerIds(List.of(new UUID(0L, 2L), new UUID(0L, 3L)))
-                .build();
-
-        album1.setVisibility(AlbumVisibility.ONLY_SUBSCRIBERS);
-        album2.setVisibility(AlbumVisibility.ONLY_AUTHOR);
-        album3.setVisibility(AlbumVisibility.ONLY_SELECTED_BY_AUTHOR);
-        album4.setVisibility(AlbumVisibility.ALL_USERS);
-
-        when(userContext.getUserId()).thenReturn(new UUID(0L, 1L));
-        when(userServiceClient.getUser(any())).thenReturn(author);
-        when(albumRepository.findAll()).thenReturn(List.of(
-                album1, album2, album3, album4));
-
-        albumService = new AlbumService(albumRepository, userServiceClient, albumMapper, userContext, postRepository, albumFilter);
-
-        List<AlbumDtoResponse> filteredAlbums = albumService.findListOfAllAlbumsInTheSystem(AlbumFilterDto.builder().title("title").build());
-        assertEquals(4, filteredAlbums.size());
-    }
-
-    @Test
-    void testFindListOfAllAlbumsInTheSystem_visibilityFiltrationFunctional_TheUserIsSubscriber() {
-        album3.setUsersWithAccessIds(List.of(new UUID(0L, 3L)));
-        album2.setTitle("title");
-        UserDto author = UserDto.builder()
-                .id(new UUID(0L, 1L)).followerIds(List.of(new UUID(0L, 2L), new UUID(0L, 3L)))
-                .build();
-
-        album1.setVisibility(AlbumVisibility.ONLY_SUBSCRIBERS);
-        album2.setVisibility(AlbumVisibility.ONLY_AUTHOR);
-        album3.setVisibility(AlbumVisibility.ONLY_SELECTED_BY_AUTHOR);
-        album4.setVisibility(AlbumVisibility.ALL_USERS);
-
-        when(userContext.getUserId()).thenReturn(new UUID(0L, 2L));
-        when(userServiceClient.getUser(any())).thenReturn(author);
-        when(albumRepository.findAll()).thenReturn(List.of(
-                album1, album2, album3, album4));
-
-        albumService = new AlbumService(albumRepository, userServiceClient, albumMapper, userContext, postRepository, albumFilter);
-
-        List<AlbumDtoResponse> filteredAlbums = albumService.findListOfAllAlbumsInTheSystem(AlbumFilterDto.builder().title("title").build());
-        assertEquals(2, filteredAlbums.size());
-    }
-
-    @Test
-    void testFindListOfAllAlbumsInTheSystem_visibilityFiltrationFunctional_TheUserHasAccessToAlbum() {
-        album3.setUsersWithAccessIds(List.of(new UUID(0L, 2L), new UUID(0L, 3L)));
-        album2.setTitle("title");
-        UserDto author = UserDto.builder()
-                .id(new UUID(0L, 1L)).followerIds(List.of(new UUID(0L, 3L)))
-                .build();
-
-        album1.setVisibility(AlbumVisibility.ONLY_SUBSCRIBERS);
-        album2.setVisibility(AlbumVisibility.ONLY_AUTHOR);
-        album3.setVisibility(AlbumVisibility.ONLY_SELECTED_BY_AUTHOR);
-        album4.setVisibility(AlbumVisibility.ALL_USERS);
-
-        when(userContext.getUserId()).thenReturn(new UUID(0L, 2L));
-        when(userServiceClient.getUser(any())).thenReturn(author);
-        when(albumRepository.findAll()).thenReturn(List.of(
-                album1, album2, album3, album4));
-
-        albumService = new AlbumService(albumRepository, userServiceClient, albumMapper, userContext, postRepository, albumFilter);
-
-        List<AlbumDtoResponse> filteredAlbums = albumService.findListOfAllAlbumsInTheSystem(AlbumFilterDto.builder().title("title").build());
-        assertEquals(2, filteredAlbums.size());
+            @Override
+            public long getPosts() {
+                return posts;
+            }
+        };
     }
 }

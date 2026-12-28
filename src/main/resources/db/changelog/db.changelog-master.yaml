@@ -17,3 +17,5 @@ databaseChangeLog:
       file: db/changelog/changeset/post_V008__user_ids_to_uuid.sql
   - include:
       file: db/changelog/changeset/post_V009__one_like_per_user.sql
+  - include:
+      file: db/changelog/changeset/post_V010__album_rules.sql

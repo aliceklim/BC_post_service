@@ -1,39 +1,59 @@
 package faang.school.postservice.repository;
 
 import faang.school.postservice.model.album.Album;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Stream;
 
+/** Posts that were deleted stay in the table, but no query here counts or returns them. */
 @Repository
 public interface AlbumRepository extends JpaRepository<Album, Long> {
 
-    boolean existsByTitleAndAuthorId(String title, UUID authorId);
+    List<Album> findAllByAuthorIdOrderByCreatedAtDescIdDesc(UUID authorId);
 
-    Stream<Album> findByAuthorId(UUID authorId);
+    long countByAuthorId(UUID authorId);
 
-    @Query("SELECT a FROM Album a LEFT JOIN FETCH a.posts WHERE a.id = :id")
-    Optional<Album> findByIdWithPosts(long id);
-
-    @Query(nativeQuery = true, value = "INSERT INTO favorite_albums (album_id, user_id) VALUES (:albumId, :userId)")
-    @Modifying
-    void addAlbumToFavorites(long albumId, UUID userId);
-
-    @Query(nativeQuery = true, value = "DELETE FROM favorite_albums WHERE album_id = :albumId AND user_id = :userId")
-    @Modifying
-    void deleteAlbumFromFavorites(long albumId, UUID userId);
+    /** Changes to the same album wait for each other, so together they can't exceed a limit. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Album a WHERE a.id = :albumId")
+    Optional<Album> findAndLock(long albumId);
 
     @Query(nativeQuery = true, value = """
-            SELECT * FROM album
-            WHERE id IN (
-                SELECT album_id FROM favorite_albums WHERE user_id = :userId
-            )
+            SELECT pa.album_id AS albumId, COUNT(*) AS posts FROM post_album pa
+            JOIN post p ON p.id = pa.post_id AND p.published AND NOT p.deleted
+            WHERE pa.album_id IN (:albumIds)
+            GROUP BY pa.album_id
             """)
-    Stream<Album> findFavoriteAlbumsByUserId(UUID userId);
+    List<AlbumSize> countPosts(Collection<Long> albumIds);
 
+    @Query(nativeQuery = true, value = """
+            SELECT a.id FROM album a
+            JOIN post_album pa ON pa.album_id = a.id
+            WHERE a.author_id = :authorId AND pa.post_id = :postId
+            """)
+    List<Long> findAlbumIdsWithPost(UUID authorId, long postId);
+
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            INSERT INTO post_album (album_id, post_id) VALUES (:albumId, :postId) ON CONFLICT DO NOTHING
+            """)
+    void addPost(long albumId, long postId);
+
+    @Modifying
+    @Query(nativeQuery = true, value = "DELETE FROM post_album WHERE album_id = :albumId AND post_id = :postId")
+    void removePost(long albumId, long postId);
+
+    interface AlbumSize {
+        long getAlbumId();
+
+        long getPosts();
+    }
 }

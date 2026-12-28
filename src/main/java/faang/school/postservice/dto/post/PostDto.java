@@ -27,7 +27,6 @@ public class PostDto {
     private Long projectId;
     private List<Long> likesId;
     private List<Long> commentsId;
-    private List<Long> albumsId;
     private Long adId;
     private boolean published;
     private LocalDateTime publishedAt;

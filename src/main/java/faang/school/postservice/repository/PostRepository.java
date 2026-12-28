@@ -60,4 +60,13 @@ public interface PostRepository extends CrudRepository<Post, Long> {
     @Query("UPDATE Post SET views = views + 1 WHERE id = :postId")
     @Modifying
     void incrementPostViewByPostId(@Param("postId") long postId);
+
+    /** Without drafts and deleted posts, the newest first. */
+    @Query(nativeQuery = true, value = """
+            SELECT p.* FROM post p
+            JOIN post_album pa ON pa.post_id = p.id
+            WHERE pa.album_id = :albumId AND p.published AND NOT p.deleted
+            ORDER BY p.published_at DESC, p.id DESC
+            """)
+    List<Post> findAllInAlbum(long albumId);
 }

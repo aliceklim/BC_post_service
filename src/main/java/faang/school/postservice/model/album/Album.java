@@ -1,7 +1,13 @@
 package faang.school.postservice.model.album;
 
-import faang.school.postservice.model.Post;
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -10,9 +16,9 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.UUID;
 
+/** AlbumRepository knows which posts are in it. */
 @Data
 @Builder
 @AllArgsConstructor
@@ -23,46 +29,26 @@ public class Album {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long id;
+    private Long id;
 
-    @Column(name = "title", nullable = false, length = 256)
+    @Column(name = "title", nullable = false, length = 64)
     private String title;
 
-    @Column(name = "description", nullable = false, length = 4096)
+    @Column(name = "description", length = 4096)
     private String description;
 
-    @Column(name = "author_id", nullable = false)
+    @Column(name = "author_id", nullable = false, updatable = false)
     private UUID authorId;
 
-    @ManyToMany
-    @JoinTable(name = "post_album", joinColumns = @JoinColumn(name = "album_id"), inverseJoinColumns = @JoinColumn(name = "post_id"))
-    private List<Post> posts;
+    @Column(name = "visibility", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private AlbumVisibility visibility;
 
     @CreationTimestamp
-    @Temporal(TemporalType.TIMESTAMP)
-    @Column(name = "created_at")
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
     @UpdateTimestamp
-    @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
-
-    @Builder.Default
-    @Column(name = "visibility", nullable = false)
-    @Enumerated(EnumType.STRING)
-    private AlbumVisibility visibility = AlbumVisibility.ALL_USERS;
-
-    @ElementCollection
-    @CollectionTable(name = "user_album_access", joinColumns = @JoinColumn(name = "album_id"))
-    @Column(name = "user_id")
-    private List<UUID> usersWithAccessIds;
-
-    public void addPost(Post post) {
-        posts.add(post);
-    }
-
-    public void removePost(long postId) {
-        posts.removeIf(post -> post.getId() == postId);
-    }
 }

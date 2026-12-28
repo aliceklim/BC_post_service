@@ -40,20 +40,29 @@ public class SecurityConfig {
                                 "/api/v1/posts/*",
                                 "/api/v1/posts/drafts/users/*",
                                 "/api/v1/posts/all/author/*/published",
+                                "/api/v1/albums",
+                                "/api/v1/albums/*",
+                                "/api/v1/albums/*/posts",
+                                "/api/v1/albums/mine/with-post/*",
                                 "/api/v1/comments/likes",
                                 "/api/v1/comments/*").hasRole("USER")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/posts/drafts",
                                 "/api/v1/posts/*/publish",
+                                "/api/v1/albums",
                                 "/api/v1/comments/new").hasRole("USER")
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/v1/posts/edit",
                                 "/api/v1/posts/*/soft-delete",
                                 "/api/v1/posts/*/like",
+                                "/api/v1/albums/*",
+                                "/api/v1/albums/*/posts/*",
                                 "/api/v1/comments/edit",
                                 "/api/v1/comments/*/like").hasRole("USER")
                         .requestMatchers(HttpMethod.DELETE,
                                 "/api/v1/posts/*/like",
+                                "/api/v1/albums/*",
+                                "/api/v1/albums/*/posts/*",
                                 "/api/v1/comments/*",
                                 "/api/v1/comments/*/like").hasRole("USER")
                         // Heavy work for all users, so people can't start it

@@ -3,7 +3,6 @@ package faang.school.postservice.mapper;
 import faang.school.postservice.dto.post.CreatePostDto;
 import faang.school.postservice.dto.post.PostDto;
 import faang.school.postservice.dto.post.RedisPostDto;
-import faang.school.postservice.model.album.Album;
 import faang.school.postservice.model.Comment;
 import faang.school.postservice.model.Like;
 import faang.school.postservice.model.Post;
@@ -29,39 +28,17 @@ public interface PostMapper {
 
     @Mapping(target = "likesId", source = "likes", qualifiedByName = "toLikesId")
     @Mapping(target = "commentsId", source = "comments", qualifiedByName = "toCommentsId")
-    @Mapping(target = "albumsId", source = "albums", qualifiedByName = "toAlbumsId")
     //@Mapping(target = "adId", source = "ad.id")
     PostDto toDto(Post post);
 
     @Mapping(target = "likes", source = "likesId", qualifiedByName = "toLikes")
     @Mapping(target = "comments", source = "commentsId", qualifiedByName = "toComments")
-    @Mapping(target = "albums", source = "albumsId", qualifiedByName = "toAlbums")
     //@Mapping(target = "ad", source = "adId", qualifiedByName = "toAd")
     Post toEntity(PostDto postDto);
 
     @Named(value = "toAd")
     default Ad toAd(Long ad) {
         return Ad.builder().id(ad).build();
-    }
-
-    @Named(value = "toAlbumsId")
-    default List<Long> toAlbumsId(List<Album> albums) {
-        if (albums == null) {
-            return new ArrayList<>();
-        }
-        return albums.stream().map(Album::getId).toList();
-    }
-
-    @Named(value = "toAlbums")
-    default List<Album> toAlbums(List<Long> albumsId) {
-        if (albumsId == null) {
-            return new ArrayList<>();
-        }
-        List<Album> albums = new ArrayList<>();
-        for (Long id : albumsId) {
-            albums.add(Album.builder().id(id).build());
-        }
-        return albums;
     }
 
     @Named(value = "toCommentsId")

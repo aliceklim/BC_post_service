@@ -1,7 +1,6 @@
 package faang.school.postservice.model;
 
 import faang.school.postservice.model.ad.Ad;
-import faang.school.postservice.model.album.Album;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -56,9 +55,6 @@ public class Post {
     @Builder.Default
     private Set<Hashtag> hashtags = new HashSet<>();
 
-    @ManyToMany(mappedBy = "posts")
-    private List<Album> albums;
-
     @OneToOne(mappedBy = "post", cascade = CascadeType.ALL)
     private Ad ad;
 
@@ -108,7 +104,7 @@ public class Post {
                 deleted == post.deleted && verified == post.verified && Objects.equals(content, post.content) &&
                 Objects.equals(authorId, post.authorId) && Objects.equals(projectId, post.projectId) &&
                 Objects.equals(likes, post.likes) && Objects.equals(comments, post.comments) &&
-                Objects.equals(hashtags, post.hashtags) && Objects.equals(albums, post.albums) &&
+                Objects.equals(hashtags, post.hashtags) &&
                 Objects.equals(ad, post.ad) && Objects.equals(publishedAt, post.publishedAt) &&
                 Objects.equals(scheduledAt, post.scheduledAt) && Objects.equals(createdAt, post.createdAt) &&
                 Objects.equals(updatedAt, post.updatedAt) && Objects.equals(resources, post.resources) &&
@@ -117,7 +113,7 @@ public class Post {
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, content, authorId, projectId, views, likes, comments, hashtags, albums, ad, published,
+        return Objects.hash(id, content, authorId, projectId, views, likes, comments, hashtags, ad, published,
                 corrected, publishedAt, scheduledAt, deleted, createdAt, updatedAt, resources, verifiedDate, verified);
     }
 }

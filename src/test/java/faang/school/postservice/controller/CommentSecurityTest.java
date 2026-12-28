@@ -3,6 +3,7 @@ package faang.school.postservice.controller;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import faang.school.postservice.config.context.UserContext;
 import faang.school.postservice.config.security.SecurityConfig;
+import faang.school.postservice.service.AlbumService;
 import faang.school.postservice.service.CommentService;
 import faang.school.postservice.validator.CommentValidator;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(CommentController.class)
+@WebMvcTest({CommentController.class, AlbumController.class})
 @Import({SecurityConfig.class, UserContext.class})
 @TestPropertySource(properties = "POST_SERVICE_CLIENT_SECRET=test")
 class CommentSecurityTest {
@@ -41,6 +42,8 @@ class CommentSecurityTest {
     private CommentService commentService;
     @MockBean
     private CommentValidator commentValidator;
+    @MockBean
+    private AlbumService albumService;
     @MockBean
     private JwtDecoder decoder;
 
@@ -67,6 +70,24 @@ class CommentSecurityTest {
         mvc.perform(delete("/api/v1/comments/1").header(HttpHeaders.AUTHORIZATION, token("service")))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(commentService);
+    }
+
+    @Test
+    void albumsAreOnlyForLoggedInUsers() throws Exception {
+        mvc.perform(get("/api/v1/albums/1")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/albums/1").header(HttpHeaders.AUTHORIZATION, token("service")))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(albumService);
+
+        mvc.perform(get("/api/v1/albums/1/posts").header(HttpHeaders.AUTHORIZATION, token("default")))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/albums/mine/with-post/7").header(HttpHeaders.AUTHORIZATION, token("default")))
+                .andExpect(status().isOk());
+        mvc.perform(delete("/api/v1/albums/1/posts/7").header(HttpHeaders.AUTHORIZATION, token("default")))
+                .andExpect(status().isNoContent());
+        verify(albumService).getPosts(1);
+        verify(albumService).getOwnAlbumIdsWith(7);
+        verify(albumService).removePost(1, 7);
     }
 
     @Test
