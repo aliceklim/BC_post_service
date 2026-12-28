@@ -21,3 +21,5 @@ databaseChangeLog:
       file: db/changelog/changeset/post_V010__album_rules.sql
   - include:
       file: db/changelog/changeset/post_V011__album_likes.sql
+  - include:
+      file: db/changelog/changeset/post_V012__comment_edited_at.sql

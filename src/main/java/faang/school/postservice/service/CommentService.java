@@ -68,6 +68,9 @@ public class CommentService {
 
         Comment comment = getComment(commentDto.getId());
         commentValidator.validateCommentAuthor(userContext.getUserId(), comment.getAuthorId());
+        if (!comment.getContent().equals(commentDto.getContent())) {
+            comment.setEditedAt(LocalDateTime.now());
+        }
         comment.setContent(commentDto.getContent());
         comment.setUpdatedAt(LocalDateTime.now());
         commentRepository.save(comment);

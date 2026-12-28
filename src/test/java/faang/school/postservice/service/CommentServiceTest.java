@@ -43,6 +43,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
@@ -164,9 +166,25 @@ public class CommentServiceTest {
         CommentDto result = commentService.update(commentUpdateDto);
 
         assertEquals("update content", result.getContent());
+        assertNotNull(result.getEditedAt());
 
         verify(commentRepository).findById(commentId);
         verify(kafkaCommentEventPublisher).publish(any(CommentPostEvent.class));
+    }
+
+    @Test
+    void savingTheSameTextIsNotAnEdit() {
+        when(commentRepository.findById(commentId)).thenReturn(Optional.of(comment));
+        commentUpdateDto.setContent("content");
+
+        assertNull(commentService.update(commentUpdateDto).getEditedAt());
+    }
+
+    @Test
+    void newCommentIsNeverEdited() {
+        commentCreateDto.setEditedAt(currentTime);
+
+        assertNull(commentMapper.toEntity(commentCreateDto).getEditedAt());
     }
 
     @Test

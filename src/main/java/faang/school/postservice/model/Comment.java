@@ -48,6 +48,10 @@ public class Comment {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    /** When the author last changed the text. Empty if they never did. */
+    @Column(name = "edited_at")
+    private LocalDateTime editedAt;
+
     @Column(name = "verified", nullable = false)
     private boolean verified;
 

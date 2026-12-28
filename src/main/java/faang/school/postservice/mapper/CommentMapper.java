@@ -11,5 +11,6 @@ public interface CommentMapper {
     @Mapping(source = "post.id", target = "postId")
     CommentDto toDto(Comment comment);
     @Mapping(source = "postId", target = "post.id")
+    @Mapping(target = "editedAt", ignore = true)
     Comment toEntity(CommentDto commentDto);
 }

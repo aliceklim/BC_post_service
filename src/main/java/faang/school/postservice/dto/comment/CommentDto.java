@@ -27,4 +27,6 @@ public class CommentDto {
     private Long postId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    /** Empty if the author never changed the text. */
+    private LocalDateTime editedAt;
 }
