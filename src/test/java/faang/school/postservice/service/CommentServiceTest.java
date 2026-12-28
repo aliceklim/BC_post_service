@@ -45,9 +45,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -163,12 +165,17 @@ public class CommentServiceTest {
 
     @Test
     void updateCommentTest() {
+        comment.setVerified(true);
+        comment.setVerifiedDate(currentTime);
         when(commentRepository.findById(commentId)).thenReturn(Optional.of(comment));
 
         CommentDto result = commentService.update(commentUpdateDto);
 
         assertEquals("update content", result.getContent());
         assertNotNull(result.getEditedAt());
+        // Has to be checked for forbidden words again
+        assertFalse(comment.isVerified());
+        assertNull(comment.getVerifiedDate());
 
         verify(commentRepository).findById(commentId);
         verify(kafkaCommentEventPublisher).publish(any(CommentPostEvent.class));
@@ -187,8 +194,10 @@ public class CommentServiceTest {
     void savingTheSameTextIsNotAnEdit() {
         when(commentRepository.findById(commentId)).thenReturn(Optional.of(comment));
         commentUpdateDto.setContent("content");
+        comment.setVerified(true);
 
         assertNull(commentService.update(commentUpdateDto).getEditedAt());
+        assertTrue(comment.isVerified());
     }
 
     @Test
@@ -244,16 +253,6 @@ public class CommentServiceTest {
     }
 
     @Test
-    void findUnverifiedCommentsTest() {
-        when(commentRepository.findUnverifiedComments()).thenReturn(List.of(comment));
-
-        List<Comment> result = commentService.findUnverifiedComments();
-
-        assertEquals(List.of(comment), result);
-        verify(commentRepository).findUnverifiedComments();
-    }
-
-    @Test
     void deleteCommentTest() {
         CommentPostEvent deleteEvent = CommentPostEvent.builder()
                 .postId(postId)
@@ -294,12 +293,5 @@ public class CommentServiceTest {
 
         assertEquals(comment, result);
         verify(commentRepository).findById(commentId);
-    }
-
-    @Test
-    void saveAllTest() {
-        commentService.saveAll(List.of(comment));
-
-        verify(commentRepository).saveAll(List.of(comment));
     }
 }

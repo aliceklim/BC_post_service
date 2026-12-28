@@ -1,70 +1,40 @@
 package faang.school.postservice.service.moderation;
 
-import faang.school.postservice.model.Comment;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.core.io.Resource;
-import org.springframework.test.util.ReflectionTestUtils;
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.InputStream;
+import org.junit.jupiter.params.provider.ValueSource;
+
 import java.util.Set;
-import java.util.stream.Stream;
-import static org.junit.Assert.assertEquals;
 
-@ExtendWith(MockitoExtension.class)
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 class ModerationDictionaryTest {
-    @InjectMocks
-    private ModerationDictionary moderationDictionary;
-
-    static Stream<Arguments> argsProvider() {
-        return Stream.of(
-                Arguments.of("fuck", "fuck you idiot", false),
-                Arguments.of("fuck", "Zhenya <3", true),
-                Arguments.of("shit", "shit happens", false)
-        );
-    }
+    private final ModerationDictionary dictionary = new ModerationDictionary();
 
     @BeforeEach
-    public void setUp() {
-        moderationDictionary = new ModerationDictionary();
-        moderationDictionary.initDictionary();
-        ReflectionTestUtils.setField(moderationDictionary, "profanityWords", Set.of("fuck", "shit"));
+    void setUp() {
+        dictionary.setObsceneWordsDictionary(Set.of("shit", "drug", "fuck"));
     }
 
     @ParameterizedTest
-    @MethodSource("argsProvider")
-    public void checkCommentWithSwearWordTest(String word, String content, boolean isVerified) throws IOException {
-        InputStream swearWord = new ByteArrayInputStream(word.getBytes());
-        Comment comment = Comment.builder().content(content).build();
+    @ValueSource(strings = {"you are piece of shit", "drug in this post", "f.u.c.k.", "SHIT!", "oh,shit,no", "oh\nshit\nno"})
+    void findsForbiddenWords(String text) {
+        assertTrue(dictionary.checkWordContent(text));
+    }
 
-        moderationDictionary.checkComment(comment);
-
-        assertEquals(isVerified, comment.isVerified());
+    @ParameterizedTest
+    @ValueSource(strings = {"this is good content", "Zhenya <3", "drugstore", "Привет, Алёна!", "", "..."})
+    void acceptsOtherTexts(String text) {
+        assertFalse(dictionary.checkWordContent(text));
     }
 
     @Test
-    void checkWordContentTest() {
-        ReflectionTestUtils.setField(moderationDictionary, "obsceneWordsDictionary", getListOfObsceneWords());
-        boolean actual1 = moderationDictionary.checkWordContent("you are piece of shit");
-        boolean actual2 = moderationDictionary.checkWordContent("this is good content");
-        boolean actual3 = moderationDictionary.checkWordContent("drug in this post");
-        boolean actual4 = moderationDictionary.checkWordContent("f.u.c.k.");
+    void readsWordsFromTheFile() {
+        dictionary.initDictionary();
 
-        assertEquals(true, actual1);
-        assertEquals(false, actual2);
-        assertEquals(true, actual3);
-        assertEquals(true, actual4);
-    }
-
-    private Set<String> getListOfObsceneWords() {
-        return Set.of("shit", "drug", "fuck");
+        assertTrue(dictionary.checkWordContent("Shit happens"));
+        assertFalse(dictionary.checkWordContent(""));
     }
 }

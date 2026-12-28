@@ -9,10 +9,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 
+/** Checks new and edited comments for forbidden words. */
 @Slf4j
 @Setter
 @Service
@@ -26,18 +25,18 @@ public class CommentModeratorSchedulerService {
 
     @Scheduled(cron = "${comment.moderator.scheduler.cron}")
     public void moderateComments() {
-        log.info("Comment moderation started");
-        List<CompletableFuture<Void>> futures = new ArrayList<>();
-        List<Comment> unverifiedComments = commentService.findUnverifiedComments();
-
-        for (int i = 0; i < unverifiedComments.size(); i += batchSize) {
-            List<Comment> batch = unverifiedComments.subList(i, Math.min(i + batchSize, unverifiedComments.size()));
-            futures.add(CompletableFuture.runAsync(() -> batch.forEach(moderationDictionary::checkComment)));
-        }
-
-        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
-
-        commentService.saveAll(unverifiedComments);
-        log.info("Comment moderation has been completed");
+        long lastId = 0;
+        int checked = 0;
+        List<Comment> batch;
+        do {
+            batch = commentService.findUnchecked(lastId, batchSize);
+            for (Comment comment : batch) {
+                boolean isClean = !moderationDictionary.checkWordContent(comment.getContent());
+                commentService.saveCheck(comment, isClean);
+                lastId = comment.getId();
+            }
+            checked += batch.size();
+        } while (batch.size() == batchSize);
+        log.info("Checked {} comments for forbidden words", checked);
     }
 }

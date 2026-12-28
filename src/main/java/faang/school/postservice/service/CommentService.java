@@ -76,6 +76,9 @@ public class CommentService {
         commentValidator.validateCommentAuthor(userContext.getUserId(), comment.getAuthorId());
         if (!comment.getContent().equals(commentDto.getContent())) {
             comment.setEditedAt(LocalDateTime.now());
+            // The new text has to be checked for forbidden words again
+            comment.setVerified(false);
+            comment.setVerifiedDate(null);
         }
         comment.setContent(commentDto.getContent());
         comment.setUpdatedAt(LocalDateTime.now());
@@ -161,12 +164,13 @@ public class CommentService {
                 .build();
     }
 
-    public List<Comment> findUnverifiedComments() {
-        return commentRepository.findUnverifiedComments();
+    public List<Comment> findUnchecked(long afterId, int limit) {
+        return commentRepository.findUnchecked(afterId, PageRequest.of(0, limit));
     }
 
-    public void saveAll(List<Comment> comments) {
-        commentRepository.saveAll(comments);
+    @Transactional
+    public void saveCheck(Comment comment, boolean isClean) {
+        commentRepository.saveCheck(comment.getId(), comment.getContent(), isClean, LocalDateTime.now());
     }
 
     @Transactional

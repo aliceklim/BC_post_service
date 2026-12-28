@@ -5,10 +5,12 @@ import faang.school.postservice.model.Comment;
 import org.springframework.data.domain.Example;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -19,8 +21,17 @@ public interface CommentRepository extends CrudRepository<Comment, Long> {
     @Query("SELECT c FROM Comment c WHERE c.post.id = :postId")
     List<Comment> findAllByPostId(long postId);
 
-    @Query("SELECT c FROM Comment c WHERE c.verified IS NULL")
-    List<Comment> findUnverifiedComments();
+    /** Comments that were not checked for forbidden words since they were written or edited. */
+    @Query("SELECT c FROM Comment c WHERE c.verifiedDate IS NULL AND c.id > :afterId ORDER BY c.id")
+    List<Comment> findUnchecked(long afterId, Pageable pageable);
+
+    /** Does nothing when the comment was deleted or edited in the meantime. */
+    @Modifying
+    @Query("""
+            UPDATE Comment c SET c.verified = :verified, c.verifiedDate = :checkedAt
+            WHERE c.id = :id AND c.content = :content
+            """)
+    void saveCheck(long id, String content, boolean verified, LocalDateTime checkedAt);
 
     @Query("""
             SELECT COUNT(c) FROM Comment c
