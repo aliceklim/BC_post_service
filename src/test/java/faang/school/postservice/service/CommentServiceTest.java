@@ -4,11 +4,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doThrow;
 import faang.school.postservice.exception.ActionNotPermittedException;
 import faang.school.postservice.config.context.UserContext;
+import faang.school.postservice.dto.comment.CommentCountDto;
 import faang.school.postservice.dto.comment.CommentDto;
 import faang.school.postservice.dto.kafka.CommentPostEvent;
 import faang.school.postservice.dto.kafka.EventAction;
 import faang.school.postservice.dto.redis.CommentEventDto;
 import faang.school.postservice.dto.user.UserDto;
+import faang.school.postservice.exception.DataValidationException;
 import faang.school.postservice.exception.EntityNotFoundException;
 import faang.school.postservice.mapper.CommentMapper;
 import faang.school.postservice.mapper.CommentMapperImpl;
@@ -170,6 +172,15 @@ public class CommentServiceTest {
 
         verify(commentRepository).findById(commentId);
         verify(kafkaCommentEventPublisher).publish(any(CommentPostEvent.class));
+    }
+
+    @Test
+    void countsCommentsOfEveryPostInTheAskedOrder() {
+        when(commentRepository.countOnPosts(List.of(3L, 1L, 2L))).thenReturn(List.of(new CommentCountDto(2, 5)));
+
+        assertEquals(List.of(new CommentCountDto(3, 0), new CommentCountDto(1, 0), new CommentCountDto(2, 5)),
+                commentService.getCounts(List.of(3L, 1L, 2L)));
+        assertThrows(DataValidationException.class, () -> commentService.getCounts(List.of()));
     }
 
     @Test

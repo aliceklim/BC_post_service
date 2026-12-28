@@ -46,6 +46,7 @@ public class SecurityConfig {
                                 "/api/v1/albums/likes",
                                 "/api/v1/albums/mine/with-post/*",
                                 "/api/v1/comments/likes",
+                                "/api/v1/comments/counts",
                                 "/api/v1/comments/*").hasRole("USER")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/posts/drafts",

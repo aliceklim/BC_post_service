@@ -1,7 +1,9 @@
 package faang.school.postservice.service;
 
+import faang.school.postservice.exception.DataValidationException;
 import faang.school.postservice.exception.EntityNotFoundException;
 import faang.school.postservice.config.context.UserContext;
+import faang.school.postservice.dto.comment.CommentCountDto;
 import faang.school.postservice.dto.comment.CommentDto;
 import faang.school.postservice.dto.kafka.CommentPostEvent;
 import faang.school.postservice.dto.kafka.EventAction;
@@ -25,12 +27,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class CommentService {
+    private static final int MAX_IDS = 100;
+
     private final UserContext userContext;
     private final CommentRepository commentRepository;
     private final CommentMapper commentMapper;
@@ -106,6 +112,19 @@ public class CommentService {
                 .toList();
 
         return new PageImpl<>(dtos);
+    }
+
+    /** Posts without comments, hidden or unknown, all get the same answer: 0. */
+    @Transactional(readOnly = true)
+    public List<CommentCountDto> getCounts(List<Long> postIds) {
+        if (postIds.isEmpty() || postIds.size() > MAX_IDS) {
+            throw new DataValidationException(String.format("Ask for 1 to %d IDs at a time", MAX_IDS));
+        }
+        Map<Long, Long> counts = commentRepository.countOnPosts(postIds).stream()
+                .collect(Collectors.toMap(CommentCountDto::postId, CommentCountDto::count));
+        return postIds.stream().distinct()
+                .map(postId -> new CommentCountDto(postId, counts.getOrDefault(postId, 0L)))
+                .toList();
     }
 
     private void publishCommentCreationEvent(Comment comment) {

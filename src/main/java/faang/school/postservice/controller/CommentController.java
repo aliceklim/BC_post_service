@@ -1,6 +1,7 @@
 package faang.school.postservice.controller;
 
 import faang.school.postservice.config.context.UserContext;
+import faang.school.postservice.dto.comment.CommentCountDto;
 import faang.school.postservice.dto.comment.CommentDto;
 import faang.school.postservice.service.CommentService;
 import faang.school.postservice.validator.CommentValidator;
@@ -16,6 +17,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -67,6 +69,12 @@ public class CommentController {
         log.info("Endpoint <deleteComment>, uri='/comments/{}' was called", commentId);
 
         commentService.delete(commentId);
+    }
+
+    @GetMapping("/counts")
+    @Operation(summary = "Get the number of comments on several posts, at most 100")
+    public List<CommentCountDto> getCounts(@RequestParam List<Long> postIds) {
+        return commentService.getCounts(postIds);
     }
 
     @GetMapping("/{postId}")
