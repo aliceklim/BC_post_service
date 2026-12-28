@@ -9,6 +9,7 @@ import faang.school.postservice.messaging.achievement.ActivityType;
 import faang.school.postservice.messaging.notification.NotificationEvent;
 import faang.school.postservice.model.Comment;
 import faang.school.postservice.model.Post;
+import faang.school.postservice.model.album.Album;
 import faang.school.postservice.repository.CommentRepository;
 import faang.school.postservice.repository.LikeRepository;
 import faang.school.postservice.repository.LikeRepository.LatestLike;
@@ -33,6 +34,7 @@ public class LikeService {
     private final LikeRepository likeRepository;
     private final CommentRepository commentRepository;
     private final PostService postService;
+    private final AlbumService albumService;
     private final ApplicationEventPublisher events;
     private final UserContext userContext;
 
@@ -79,6 +81,25 @@ public class LikeService {
         return getCommentLikes(List.of(commentId)).get(0);
     }
 
+    @Transactional
+    public LikesDto likeAlbum(long albumId) {
+        UUID userId = userContext.getUserId();
+        Album album = albumService.findVisibleAlbum(albumId);
+
+        boolean isNew = likeRepository.likeAlbum(albumId, userId) > 0;
+        if (isNew) {
+            events.publishEvent(NotificationEvent.albumLiked(album, userId));
+        }
+        return getAlbumLikes(List.of(albumId)).get(0);
+    }
+
+    /** Also works when the album is hidden from the user by now. */
+    @Transactional
+    public LikesDto unlikeAlbum(long albumId) {
+        likeRepository.unlikeAlbum(albumId, userContext.getUserId());
+        return getAlbumLikes(List.of(albumId)).get(0);
+    }
+
     @Transactional(readOnly = true)
     public List<LikesDto> getPostLikes(List<Long> postIds) {
         validateAmount(postIds);
@@ -90,6 +111,14 @@ public class LikeService {
         validateAmount(commentIds);
         return toDtos(commentIds,
                 likeRepository.findLatestOfComments(commentIds, userContext.getUserId(), LATEST_PEOPLE));
+    }
+
+    @Transactional(readOnly = true)
+    public List<LikesDto> getAlbumLikes(List<Long> albumIds) {
+        validateAmount(albumIds);
+        List<Long> visibleIds = albumService.keepVisible(albumIds);
+        return toDtos(albumIds, visibleIds.isEmpty() ? List.of()
+                : likeRepository.findLatestOfAlbums(visibleIds, userContext.getUserId(), LATEST_PEOPLE));
     }
 
     private void validateAmount(List<Long> ids) {

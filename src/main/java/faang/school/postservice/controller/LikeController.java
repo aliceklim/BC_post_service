@@ -52,4 +52,20 @@ public class LikeController {
     public LikesDto unlikeComment(@PathVariable long commentId) {
         return likeService.unlikeComment(commentId);
     }
+
+    @Operation(summary = "Get the likes of several albums, at most 100")
+    @GetMapping("/albums/likes")
+    public List<LikesDto> getAlbumLikes(@RequestParam List<Long> ids) {
+        return likeService.getAlbumLikes(ids);
+    }
+
+    @PutMapping("/albums/{albumId}/like")
+    public LikesDto likeAlbum(@PathVariable long albumId) {
+        return likeService.likeAlbum(albumId);
+    }
+
+    @DeleteMapping("/albums/{albumId}/like")
+    public LikesDto unlikeAlbum(@PathVariable long albumId) {
+        return likeService.unlikeAlbum(albumId);
+    }
 }

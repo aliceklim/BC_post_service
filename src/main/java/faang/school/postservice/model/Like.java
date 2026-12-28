@@ -33,6 +33,9 @@ public class Like {
     @JoinColumn(name = "post_id")
     private Post post;
 
+    @Column(name = "album_id")
+    private Long albumId;
+
     @CreationTimestamp
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "created_at")

@@ -20,6 +20,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -120,8 +122,20 @@ public class AlbumService {
         }
     }
 
+    /** Leaves out unknown albums too. */
+    @Transactional(readOnly = true)
+    public List<Long> keepVisible(Collection<Long> albumIds) {
+        Map<UUID, Boolean> isFollowerByAuthor = new HashMap<>();
+        return albumRepository.findAllById(albumIds).stream()
+                .filter(album -> isVisible(album, album.getVisibility() == AlbumVisibility.ONLY_SUBSCRIBERS
+                        && !isOwnId(album.getAuthorId())
+                        && isFollowerByAuthor.computeIfAbsent(album.getAuthorId(), this::isFollowerOf)))
+                .map(Album::getId).toList();
+    }
+
     /** Albums that the logged-in user may not see look the same as albums that do not exist. */
-    private Album findVisibleAlbum(long albumId) {
+    @Transactional(readOnly = true)
+    public Album findVisibleAlbum(long albumId) {
         return albumRepository.findById(albumId).filter(this::isVisible).orElseThrow(() -> notFound(albumId));
     }
 

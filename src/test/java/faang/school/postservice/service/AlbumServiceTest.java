@@ -114,6 +114,21 @@ class AlbumServiceTest {
     }
 
     @Test
+    void keepsOnlyVisibleAlbums() {
+        givenAlbumsOfBob();
+        List<Long> ids = List.of(1L, 2L, 3L);
+        when(albumRepository.findAllById(ids))
+                .thenReturn(List.of(album(1, ALL_USERS), album(2, ONLY_SUBSCRIBERS), album(3, ONLY_AUTHOR)));
+
+        followersOfBob(List.of());
+        assertEquals(List.of(1L), service.keepVisible(ids));
+        followersOfBob(List.of(ALICE));
+        assertEquals(List.of(1L, 2L), service.keepVisible(ids));
+        userContext.setUserId(BOB);
+        assertEquals(ids, service.keepVisible(ids));
+    }
+
+    @Test
     void showsAuthorEverythingWithoutAskingForFollowers() {
         givenAlbumsOfBob();
         userContext.setUserId(BOB);

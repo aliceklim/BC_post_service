@@ -10,6 +10,7 @@ import faang.school.postservice.messaging.notification.NotificationEvent;
 import faang.school.postservice.messaging.notification.NotificationType;
 import faang.school.postservice.model.Comment;
 import faang.school.postservice.model.Post;
+import faang.school.postservice.model.album.Album;
 import faang.school.postservice.repository.CommentRepository;
 import faang.school.postservice.repository.LikeRepository;
 import faang.school.postservice.repository.LikeRepository.LatestLike;
@@ -46,6 +47,8 @@ class LikeServiceTest {
     @Mock
     private PostService postService;
     @Mock
+    private AlbumService albumService;
+    @Mock
     private ApplicationEventPublisher events;
     private final UserContext userContext = new UserContext();
     private LikeService likeService;
@@ -53,7 +56,7 @@ class LikeServiceTest {
     @BeforeEach
     void setUp() {
         userContext.setUserId(ALICE);
-        likeService = new LikeService(likeRepository, commentRepository, postService, events, userContext);
+        likeService = new LikeService(likeRepository, commentRepository, postService, albumService, events, userContext);
     }
 
     @Test
@@ -89,13 +92,40 @@ class LikeServiceTest {
         assertTold(NotificationType.COMMENT_LIKED, 7L, 3L);
     }
 
+    @Test
+    void likesVisibleAlbumOnceAndTellsItsAuthor() {
+        Album album = Album.builder().id(5L).title("Kafka").authorId(BOB).build();
+        when(albumService.findVisibleAlbum(5)).thenReturn(album);
+        when(albumService.keepVisible(List.of(5L))).thenReturn(List.of(5L));
+        when(likeRepository.likeAlbum(5, ALICE)).thenReturn(1, 0);
+        when(likeRepository.findLatestOfAlbums(List.of(5L), ALICE, 5)).thenReturn(List.of(like(5, ALICE, 1, true)));
+
+        assertEquals(new LikesDto(5, 1, true, List.of(ALICE)), likeService.likeAlbum(5));
+        likeService.likeAlbum(5);
+
+        ArgumentCaptor<NotificationEvent> told = ArgumentCaptor.forClass(NotificationEvent.class);
+        verify(events).publishEvent(told.capture());
+        assertEquals(new NotificationEvent(NotificationType.ALBUM_LIKED, BOB, ALICE, null, null, 5L, "Kafka",
+                told.getValue().createdAt()), told.getValue());
+    }
+
+    @Test
+    void hiddenAlbumCannotBeLikedAndSeemsToHaveNoLikes() {
+        when(albumService.findVisibleAlbum(5)).thenThrow(new EntityNotFoundException("Album 5 not found"));
+        when(albumService.keepVisible(List.of(5L))).thenReturn(List.of());
+
+        assertThrows(EntityNotFoundException.class, () -> likeService.likeAlbum(5));
+        assertEquals(List.of(new LikesDto(5, 0, false, List.of())), likeService.getAlbumLikes(List.of(5L)));
+        verifyNoInteractions(likeRepository, events);
+    }
+
     private void assertTold(NotificationType type, Long postId, Long commentId) {
         ArgumentCaptor<Object> all = ArgumentCaptor.forClass(Object.class);
         verify(events, atLeastOnce()).publishEvent(all.capture());
         List<NotificationEvent> told = all.getAllValues().stream()
                 .filter(NotificationEvent.class::isInstance).map(NotificationEvent.class::cast).toList();
         assertEquals(1, told.size());
-        assertEquals(new NotificationEvent(type, BOB, ALICE, postId, commentId, told.get(0).createdAt()), told.get(0));
+        assertEquals(new NotificationEvent(type, BOB, ALICE, postId, commentId, null, null, told.get(0).createdAt()), told.get(0));
     }
 
     @Test

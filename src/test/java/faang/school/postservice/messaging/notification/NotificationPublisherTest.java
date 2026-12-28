@@ -37,13 +37,14 @@ class NotificationPublisherTest {
         try (JsonSerializer<NotificationEvent> serializer = new JsonSerializer<>()) {
             assertEquals("{\"type\":\"POST_LIKED\",\"receiverId\":\"00000000-0000-0000-0000-000000000001\","
                             + "\"actorId\":\"00000000-0000-0000-0000-000000000002\",\"postId\":7,\"commentId\":null,"
+                            + "\"albumId\":null,\"albumTitle\":null,"
                             + "\"createdAt\":\"2026-12-27T10:00:00Z\"}",
                     new String(serializer.serialize("notifications", postLiked(ALICE, BOB)), StandardCharsets.UTF_8));
         }
     }
 
     private NotificationEvent postLiked(UUID receiverId, UUID actorId) {
-        return new NotificationEvent(NotificationType.POST_LIKED, receiverId, actorId, 7L, null,
+        return new NotificationEvent(NotificationType.POST_LIKED, receiverId, actorId, 7L, null, null, null,
                 Instant.parse("2026-12-27T10:00:00Z"));
     }
 }

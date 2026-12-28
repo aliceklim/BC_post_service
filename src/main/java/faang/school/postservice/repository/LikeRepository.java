@@ -25,12 +25,21 @@ public interface LikeRepository extends CrudRepository<Like, Long> {
     int likeComment(long commentId, UUID userId);
 
     @Modifying
+    @Query(value = "INSERT INTO likes (album_id, user_id) VALUES (:albumId, :userId) ON CONFLICT DO NOTHING",
+            nativeQuery = true)
+    int likeAlbum(long albumId, UUID userId);
+
+    @Modifying
     @Query("DELETE FROM Like l WHERE l.post.id = :postId AND l.userId = :userId")
     void unlikePost(long postId, UUID userId);
 
     @Modifying
     @Query("DELETE FROM Like l WHERE l.comment.id = :commentId AND l.userId = :userId")
     void unlikeComment(long commentId, UUID userId);
+
+    @Modifying
+    @Query("DELETE FROM Like l WHERE l.albumId = :albumId AND l.userId = :userId")
+    void unlikeAlbum(long albumId, UUID userId);
 
     @Query("""
             SELECT COUNT(l) FROM Like l
@@ -68,6 +77,20 @@ public interface LikeRepository extends CrudRepository<Like, Long> {
             ORDER BY "targetId", "place"
             """, nativeQuery = true)
     List<LatestLike> findLatestOfComments(Collection<Long> ids, UUID viewerId, int limit);
+
+    /** Does not check who may see the albums. */
+    @Query(value = """
+            SELECT * FROM (
+                SELECT l.album_id AS "targetId", l.user_id AS "userId",
+                       COUNT(*) OVER (PARTITION BY l.album_id) AS "total",
+                       BOOL_OR(l.user_id = :viewerId) OVER (PARTITION BY l.album_id) AS "likedByViewer",
+                       ROW_NUMBER() OVER (PARTITION BY l.album_id ORDER BY l.id DESC) AS "place"
+                FROM likes l
+                WHERE l.album_id IN (:ids)) latest
+            WHERE "place" <= :limit
+            ORDER BY "targetId", "place"
+            """, nativeQuery = true)
+    List<LatestLike> findLatestOfAlbums(Collection<Long> ids, UUID viewerId, int limit);
 
     interface LatestLike {
         Long getTargetId();

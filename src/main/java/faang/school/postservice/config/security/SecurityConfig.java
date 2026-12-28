@@ -43,6 +43,7 @@ public class SecurityConfig {
                                 "/api/v1/albums",
                                 "/api/v1/albums/*",
                                 "/api/v1/albums/*/posts",
+                                "/api/v1/albums/likes",
                                 "/api/v1/albums/mine/with-post/*",
                                 "/api/v1/comments/likes",
                                 "/api/v1/comments/*").hasRole("USER")
@@ -57,12 +58,14 @@ public class SecurityConfig {
                                 "/api/v1/posts/*/like",
                                 "/api/v1/albums/*",
                                 "/api/v1/albums/*/posts/*",
+                                "/api/v1/albums/*/like",
                                 "/api/v1/comments/edit",
                                 "/api/v1/comments/*/like").hasRole("USER")
                         .requestMatchers(HttpMethod.DELETE,
                                 "/api/v1/posts/*/like",
                                 "/api/v1/albums/*",
                                 "/api/v1/albums/*/posts/*",
+                                "/api/v1/albums/*/like",
                                 "/api/v1/comments/*",
                                 "/api/v1/comments/*/like").hasRole("USER")
                         // Heavy work for all users, so people can't start it
