@@ -26,13 +26,15 @@ public interface AlbumRepository extends JpaRepository<Album, Long> {
     @Query("SELECT a FROM Album a WHERE a.id = :albumId")
     Optional<Album> findAndLock(long albumId);
 
+    /** Leaves out hidden posts of others. */
     @Query(nativeQuery = true, value = """
             SELECT pa.album_id AS albumId, COUNT(*) AS posts FROM post_album pa
             JOIN post p ON p.id = pa.post_id AND p.published AND NOT p.deleted
+                AND (p.verified OR p.author_id = :viewerId)
             WHERE pa.album_id IN (:albumIds)
             GROUP BY pa.album_id
             """)
-    List<AlbumSize> countPosts(Collection<Long> albumIds);
+    List<AlbumSize> countPosts(Collection<Long> albumIds, UUID viewerId);
 
     @Query(nativeQuery = true, value = """
             SELECT a.id FROM album a

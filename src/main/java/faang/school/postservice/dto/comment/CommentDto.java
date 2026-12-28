@@ -29,4 +29,6 @@ public class CommentDto {
     private LocalDateTime updatedAt;
     /** Empty if the author never changed the text. */
     private LocalDateTime editedAt;
+    /** True when the text has forbidden words, so only the author sees it. */
+    private boolean hidden;
 }

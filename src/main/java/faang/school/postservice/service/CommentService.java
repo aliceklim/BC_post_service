@@ -17,6 +17,7 @@ import faang.school.postservice.model.Post;
 import faang.school.postservice.messaging.notification.NotificationEvent;
 import faang.school.postservice.messaging.publisher.KafkaCommentProducer;
 import faang.school.postservice.repository.CommentRepository;
+import faang.school.postservice.service.moderation.ModerationDictionary;
 import faang.school.postservice.service.redis.CommentEventPublisher;
 import faang.school.postservice.validator.CommentValidator;
 import lombok.RequiredArgsConstructor;
@@ -47,22 +48,23 @@ public class CommentService {
     private final RedisCommentMapper redisCommentMapper;
     private final KafkaCommentProducer kafkaCommentEventPublisher;
     private final ApplicationEventPublisher events;
+    private final ModerationDictionary moderationDictionary;
 
     @Transactional
     public CommentDto create(CommentDto commentDto){
-        Post post = postService.findAlreadyPublishedAndNotDeletedPost(commentDto.getPostId())
+        Post post = postService.findVisiblePost(commentDto.getPostId())
                 .orElseThrow(() ->
                         new EntityNotFoundException(String.format("PostID %d not published yet or already deleted",
                                 commentDto.getPostId())));
         Comment comment = commentMapper.toEntity(commentDto);
         comment.setPost(post);
+        checkWords(comment);
         Comment entity = commentRepository.save(comment);
         log.info("CommentId {} created and saved", entity.getId());
 
-        publishCommentCreationEvent(entity);
-        publishKafkaCommentEvent(entity, EventAction.CREATE);
-        events.publishEvent(NotificationEvent.postCommented(entity));
-        events.publishEvent(new ActivityChanged(ActivityType.POST_COMMENTS, post.getAuthorId()));
+        if (!entity.isHidden()) {
+            announce(entity);
+        }
 
         redisCacheService.updateOrCacheUser(redisCacheService.findUserBy(comment.getAuthorId()));
 
@@ -76,16 +78,23 @@ public class CommentService {
         commentValidator.validateCommentAuthor(userContext.getUserId(), comment.getAuthorId());
         if (!comment.getContent().equals(commentDto.getContent())) {
             comment.setEditedAt(LocalDateTime.now());
-            // The new text has to be checked for forbidden words again
-            comment.setVerified(false);
-            comment.setVerifiedDate(null);
         }
+        boolean wasHidden = comment.isHidden();
         comment.setContent(commentDto.getContent());
+        checkWords(comment);
         comment.setUpdatedAt(LocalDateTime.now());
         commentRepository.save(comment);
         log.info("CommentID {} is updated", comment.getId());
 
-        publishKafkaCommentEvent(comment, EventAction.UPDATE);
+        if (comment.isHidden()) {
+            // The feed keeps a few comments of each post
+            publishKafkaCommentEvent(comment, EventAction.DELETE);
+            events.publishEvent(new ActivityChanged(ActivityType.POST_COMMENTS, comment.getPost().getAuthorId()));
+        } else if (wasHidden) {
+            announce(comment);
+        } else {
+            publishKafkaCommentEvent(comment, EventAction.UPDATE);
+        }
 
         return commentMapper.toDto(comment);
     }
@@ -104,12 +113,12 @@ public class CommentService {
     }
 
     public Page<CommentDto> getCommentsByPost(Long postId, Pageable pageable) {
-        if (postService.findAlreadyPublishedAndNotDeletedPost(postId).isEmpty()) {
+        if (postService.findVisiblePost(postId).isEmpty()) {
             throw new EntityNotFoundException(
                     String.format("PostID %d not published yet or already deleted", postId));
         }
         pageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(Sort.Order.asc("createdAt")));
-        Page<Comment> comments = commentRepository.findAllByPostId(postId, pageable);
+        Page<Comment> comments = commentRepository.findAllOnPost(postId, userContext.getUserId(), pageable);
         List<CommentDto> dtos = comments.stream()
                 .map(commentMapper::toDto)
                 .toList();
@@ -128,6 +137,18 @@ public class CommentService {
         return postIds.stream().distinct()
                 .map(postId -> new CommentCountDto(postId, counts.getOrDefault(postId, 0L)))
                 .toList();
+    }
+
+    private void checkWords(Comment comment) {
+        comment.setChecked(!moderationDictionary.checkWordContent(comment.getContent()));
+    }
+
+    /** Tells everyone who needs to know about a comment that just became visible. */
+    private void announce(Comment comment) {
+        publishCommentCreationEvent(comment);
+        publishKafkaCommentEvent(comment, EventAction.CREATE);
+        events.publishEvent(NotificationEvent.postCommented(comment));
+        events.publishEvent(new ActivityChanged(ActivityType.POST_COMMENTS, comment.getPost().getAuthorId()));
     }
 
     private void publishCommentCreationEvent(Comment comment) {

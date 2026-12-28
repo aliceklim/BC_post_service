@@ -41,7 +41,7 @@ public class LikeService {
     @Transactional
     public LikesDto likePost(long postId) {
         UUID userId = userContext.getUserId();
-        Post post = postService.findAlreadyPublishedAndNotDeletedPost(postId)
+        Post post = postService.findVisiblePost(postId)
                 .orElseThrow(() -> new EntityNotFoundException(String.format("PostID: %d, doesn't exist", postId)));
 
         boolean isNew = likeRepository.likePost(postId, userId) > 0;
@@ -55,7 +55,7 @@ public class LikeService {
     @Transactional
     public LikesDto unlikePost(long postId) {
         likeRepository.unlikePost(postId, userContext.getUserId());
-        postService.findAlreadyPublishedAndNotDeletedPost(postId).ifPresent(post ->
+        postService.findVisiblePost(postId).ifPresent(post ->
                 events.publishEvent(new ActivityChanged(ActivityType.POST_LIKES, post.getAuthorId())));
         return getPostLikes(List.of(postId)).get(0);
     }
@@ -64,7 +64,7 @@ public class LikeService {
     public LikesDto likeComment(long commentId) {
         UUID userId = userContext.getUserId();
         Comment comment = commentRepository.findById(commentId)
-                .filter(found -> found.getPost().isPublished() && !found.getPost().isDeleted())
+                .filter(found -> found.isVisibleTo(userId))
                 .orElseThrow(() -> new EntityNotFoundException(
                         String.format("CommentID: %d, doesn't exist", commentId)));
 

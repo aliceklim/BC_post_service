@@ -34,4 +34,6 @@ public class PostDto {
     private boolean deleted;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    /** True when the text has forbidden words, so only the author sees it. */
+    private boolean hidden;
 }

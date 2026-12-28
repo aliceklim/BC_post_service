@@ -31,6 +31,7 @@ import java.util.stream.LongStream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
@@ -98,9 +99,14 @@ class FeedServiceTest {
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         when(redisFeedRepository.findById(userId))
                 .thenReturn(Optional.of(RedisFeed.builder().userId(userId).posts(saved).build()));
+        when(postService.keepVisibleToEveryone(anyList())).thenAnswer(call -> call.getArgument(0));
         when(postService.findRedisPostAndCacheIfNotExist(anyLong())).thenAnswer(call -> redisPost(call.getArgument(0)));
 
         assertEquals(List.of(1L), feedIds(2L));
+
+        // Post 2 was hidden after the feed was saved
+        when(postService.keepVisibleToEveryone(List.of(2L, 1L))).thenReturn(List.of(1L));
+        assertEquals(List.of(1L), feedIds(3L));
     }
 
     private List<Long> feedIds(Long afterPostId) {

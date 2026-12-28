@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import faang.school.postservice.model.Comment;
 import faang.school.postservice.model.Post;
 import faang.school.postservice.repository.CommentRepository;
+import faang.school.postservice.service.moderation.ModerationDictionary;
 import faang.school.postservice.service.redis.CommentEventPublisher;
 import faang.school.postservice.validator.CommentValidator;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +43,7 @@ import java.time.Month;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -74,6 +76,8 @@ public class CommentServiceTest {
     private RedisCommentMapper redisCommentMapper = new RedisCommentMapperImpl();
     @Mock
     private CommentValidator commentValidator;
+    @Spy
+    private ModerationDictionary moderationDictionary = new ModerationDictionary();
     @InjectMocks
     private CommentService commentService;
     private CommentDto commentCreateDto;
@@ -91,7 +95,7 @@ public class CommentServiceTest {
 
     @BeforeEach
     void setUp() {
-        userContext.setUserId(authorId);
+        moderationDictionary.setObsceneWordsDictionary(Set.of("shit"));
         post = Post.builder()
                 .id(postId)
                 .authorId(postAuthorId)
@@ -113,6 +117,7 @@ public class CommentServiceTest {
                 .authorId(authorId)
                 .post(post)
                 .createdAt(currentTime)
+                .verified(true)
                 .build();
         commentEventDto = CommentEventDto.builder()
                 .commentId(commentId)
@@ -133,7 +138,7 @@ public class CommentServiceTest {
 
     @Test
     void createCommentSuccessfulTest(){
-        when(postService.findAlreadyPublishedAndNotDeletedPost(postId))
+        when(postService.findVisiblePost(postId))
                 .thenReturn(Optional.of(post));
         when(commentRepository.save(any(Comment.class))).thenReturn(comment);
         when(redisCacheService.findUserBy(authorId)).thenReturn(userDto);
@@ -141,7 +146,7 @@ public class CommentServiceTest {
         CommentDto result = commentService.create(commentCreateDto);
 
         assertEquals(commentMapper.toDto(comment), result);
-        verify(postService).findAlreadyPublishedAndNotDeletedPost(postId);
+        verify(postService).findVisiblePost(postId);
         verify(commentRepository).save(any(Comment.class));
         verify(redisCommentEventPublisher).publish(commentEventDto);
         verify(kafkaCommentEventPublisher).publish(commentPostEvent);
@@ -155,7 +160,7 @@ public class CommentServiceTest {
 
     @Test
     void createCommentPostNotPublishedTest(){
-        when(postService.findAlreadyPublishedAndNotDeletedPost(commentCreateDto.getPostId())).thenReturn(Optional.empty());
+        when(postService.findVisiblePost(commentCreateDto.getPostId())).thenReturn(Optional.empty());
         EntityNotFoundException exception = assertThrows(EntityNotFoundException.class, () -> {
             commentService.create(commentCreateDto);
         });
@@ -165,17 +170,14 @@ public class CommentServiceTest {
 
     @Test
     void updateCommentTest() {
-        comment.setVerified(true);
-        comment.setVerifiedDate(currentTime);
         when(commentRepository.findById(commentId)).thenReturn(Optional.of(comment));
 
         CommentDto result = commentService.update(commentUpdateDto);
 
         assertEquals("update content", result.getContent());
         assertNotNull(result.getEditedAt());
-        // Has to be checked for forbidden words again
-        assertFalse(comment.isVerified());
-        assertNull(comment.getVerifiedDate());
+        assertFalse(result.isHidden());
+        assertNotNull(comment.getVerifiedDate());
 
         verify(commentRepository).findById(commentId);
         verify(kafkaCommentEventPublisher).publish(any(CommentPostEvent.class));
@@ -194,10 +196,8 @@ public class CommentServiceTest {
     void savingTheSameTextIsNotAnEdit() {
         when(commentRepository.findById(commentId)).thenReturn(Optional.of(comment));
         commentUpdateDto.setContent("content");
-        comment.setVerified(true);
 
         assertNull(commentService.update(commentUpdateDto).getEditedAt());
-        assertTrue(comment.isVerified());
     }
 
     @Test
@@ -205,6 +205,35 @@ public class CommentServiceTest {
         commentCreateDto.setEditedAt(currentTime);
 
         assertNull(commentMapper.toEntity(commentCreateDto).getEditedAt());
+    }
+
+    @Test
+    void nobodyHearsAboutNewCommentWithForbiddenWord() {
+        when(postService.findVisiblePost(postId)).thenReturn(Optional.of(post));
+        when(commentRepository.save(any(Comment.class))).thenAnswer(call -> call.getArgument(0));
+        commentCreateDto.setContent("Oh shit!");
+
+        assertTrue(commentService.create(commentCreateDto).isHidden());
+
+        verifyNoInteractions(events, kafkaCommentEventPublisher, redisCommentEventPublisher);
+    }
+
+    @Test
+    void hidesCommentAfterForbiddenWordAndAnnouncesItOnceFixed() {
+        when(commentRepository.findById(commentId)).thenReturn(Optional.of(comment));
+        commentUpdateDto.setContent("Oh shit!");
+
+        assertTrue(commentService.update(commentUpdateDto).isHidden());
+        verify(kafkaCommentEventPublisher).publish(
+                argThat(event -> event.eventAction() == EventAction.DELETE));
+        verify(events, never()).publishEvent(any(NotificationEvent.class));
+
+        commentUpdateDto.setContent("Oh well!");
+        assertFalse(commentService.update(commentUpdateDto).isHidden());
+        verify(kafkaCommentEventPublisher).publish(
+                argThat(event -> event.eventAction() == EventAction.CREATE));
+        verify(events).publishEvent(any(NotificationEvent.class));
+        verify(events, times(2)).publishEvent(new ActivityChanged(ActivityType.POST_COMMENTS, postAuthorId));
     }
 
     @Test
@@ -246,7 +275,7 @@ public class CommentServiceTest {
 
     @Test
     void doesNotShowCommentsOfHiddenPost() {
-        when(postService.findAlreadyPublishedAndNotDeletedPost(postId)).thenReturn(Optional.empty());
+        when(postService.findVisiblePost(postId)).thenReturn(Optional.empty());
 
         assertThrows(EntityNotFoundException.class,
                 () -> commentService.getCommentsByPost(postId, PageRequest.of(0, 5)));
@@ -276,13 +305,14 @@ public class CommentServiceTest {
         Pageable pageable = PageRequest.of(0, 5, Sort.by(Sort.Direction.ASC, "createdAt"));
         Page<Comment> page = new PageImpl<>(new ArrayList<>(List.of(comment)));
         Page<CommentDto> expected = new PageImpl<>(List.of(commentMapper.toDto(comment)));
-        when(postService.findAlreadyPublishedAndNotDeletedPost(postId)).thenReturn(Optional.of(post));
-        when(commentRepository.findAllByPostId(eq(postId), any(Pageable.class)))
+        when(postService.findVisiblePost(postId)).thenReturn(Optional.of(post));
+        when(commentRepository.findAllOnPost(eq(postId), eq(authorId), any(Pageable.class)))
                 .thenReturn(page);
+        when(userContext.getUserId()).thenReturn(authorId);
         Page<CommentDto> result = commentService.getCommentsByPost(postId, pageable);
 
         assertEquals(expected, result);
-        verify(commentRepository).findAllByPostId(postId, pageable);
+        verify(commentRepository).findAllOnPost(postId, authorId, pageable);
     }
 
     @Test

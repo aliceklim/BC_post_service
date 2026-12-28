@@ -59,6 +59,21 @@ public class Comment {
     @Column(name = "verified_date")
     private LocalDateTime verifiedDate;
 
+    /** Saves the result of the check for forbidden words. */
+    public void setChecked(boolean isClean) {
+        verified = isClean;
+        verifiedDate = LocalDateTime.now();
+    }
+
+    /** Only the author sees a text with forbidden words. */
+    public boolean isHidden() {
+        return !verified;
+    }
+
+    public boolean isVisibleTo(UUID viewerId) {
+        return post.isVisibleTo(viewerId) && (!isHidden() || (authorId != null && authorId.equals(viewerId)));
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

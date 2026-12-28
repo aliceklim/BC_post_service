@@ -1,5 +1,8 @@
 package faang.school.postservice.service;
 
+import java.util.Set;
+import faang.school.postservice.service.moderation.ModerationDictionary;
+import faang.school.postservice.config.context.UserContext;
 import faang.school.postservice.dto.post.PostDto;
 import faang.school.postservice.dto.user.UserDto;
 import faang.school.postservice.exception.ActionNotPermittedException;
@@ -53,6 +56,10 @@ class PostServiceTest {
     private PostValidator postValidator;
     @Mock
     private ApplicationEventPublisher events;
+    @Spy
+    private ModerationDictionary moderationDictionary = new ModerationDictionary();
+    @Spy
+    private UserContext userContext = new UserContext();
     @InjectMocks
     private PostService postService;
     private PostDto publishPostDto;
@@ -76,6 +83,8 @@ class PostServiceTest {
 
     @BeforeEach
     void setUp() {
+        moderationDictionary.setObsceneWordsDictionary(Set.of("shit"));
+        userContext.setUserId(new UUID(0L, 30L));
         ReflectionTestUtils.setField(postService, "sublistSize", 100);
         ReflectionTestUtils.setField(postService, "batchSize", 1000);
         currentTime = LocalDateTime.now();
@@ -99,6 +108,7 @@ class PostServiceTest {
                 .deleted(false)
                 .scheduledAt(scheduledAt)
                 .createdAt(currentTime)
+                .verified(true)
                 .build();
         secondPost = Post.builder()
                 .id(secondPostId)
@@ -109,6 +119,7 @@ class PostServiceTest {
                 .deleted(true)
                 .scheduledAt(updatedScheduledAt)
                 .createdAt(currentTime)
+                .verified(true)
                 .build();
         twoPostsList = new ArrayList<>(List.of(post, secondPost));
         redisPost = RedisPost.builder()
@@ -126,13 +137,12 @@ class PostServiceTest {
 
     @Test
     void cratePostTest() {
-        when(postRepository.save(postMapper.toEntity(publishPostDto))).thenReturn(post);
+        when(postRepository.save(any(Post.class))).thenReturn(post);
 
         PostDto result = postService.crateDraftPost(publishPostDto);
 
         assertEquals(postMapper.toDto(post), result);
         verify(postValidator).validateData(publishPostDto);
-        verify(postRepository).save(postMapper.toEntity(publishPostDto));
     }
 
     @Test
@@ -339,5 +349,52 @@ class PostServiceTest {
         assertEquals(content, post.getContent());
         assertFalse(post.isPublished());
         assertFalse(post.isDeleted());
+    }
+
+    @Test
+    void onlyAuthorSeesPostWithForbiddenWord() {
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post));
+        when(postRepository.findByAuthorId(authorId)).thenReturn(List.of(post));
+        post.setPublished(true);
+        post.setVerified(false);
+
+        assertThrows(EntityNotFoundException.class, () -> postService.getPostById(postId));
+        assertTrue(postService.findVisiblePost(postId).isEmpty());
+        assertEquals(List.of(), postService.getAllPostsByAuthorIdAndPublished(authorId));
+
+        userContext.setUserId(authorId);
+        assertTrue(postService.getPostById(postId).isHidden());
+        assertTrue(postService.findVisiblePost(postId).isPresent());
+        assertEquals(1, postService.getAllPostsByAuthorIdAndPublished(authorId).size());
+    }
+
+    @Test
+    void postWithForbiddenWordIsNotAddedToFeeds() {
+        post.setContent("Oh shit!");
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post));
+
+        PostDto result = postService.publishPost(postId);
+
+        assertTrue(result.isPublished());
+        assertTrue(result.isHidden());
+        verifyNoInteractions(redisCacheService, publisherService, postEventTaskExecutor);
+    }
+
+    @Test
+    void editingHidesAndShowsPost() {
+        post.setPublished(true);
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post));
+        when(redisCacheService.findUserBy(authorId)).thenReturn(userDto);
+
+        updatePostDto.setContent("Oh shit!");
+        assertTrue(postService.updatePost(updatePostDto).isHidden());
+        verify(redisCacheService, never()).updateOrCachePost(post);
+
+        updatePostDto.setContent("Oh well!");
+        assertFalse(postService.updatePost(updatePostDto).isHidden());
+        verify(redisCacheService).updateOrCachePost(post);
+        for (ActivityType type : ActivityType.values()) {
+            verify(events, times(2)).publishEvent(new ActivityChanged(type, authorId));
+        }
     }
 }

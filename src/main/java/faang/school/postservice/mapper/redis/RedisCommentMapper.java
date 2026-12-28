@@ -23,6 +23,7 @@ public interface RedisCommentMapper {
     @Named("mapCommentsToRedisCommentDto")
     default List<RedisCommentDto> mapCommentsToRedisCommentDto(List<Comment> comments) {
         return comments == null ? new ArrayList<>(3) : comments.stream()
+                .filter(comment -> !comment.isHidden())
                 .sorted(Comparator.comparing(Comment::getCreatedAt))
                 .map(this::toDto)
                 .limit(3)

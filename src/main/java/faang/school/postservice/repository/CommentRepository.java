@@ -21,7 +21,7 @@ public interface CommentRepository extends CrudRepository<Comment, Long> {
     @Query("SELECT c FROM Comment c WHERE c.post.id = :postId")
     List<Comment> findAllByPostId(long postId);
 
-    /** Comments that were not checked for forbidden words since they were written or edited. */
+    /** Comments are checked when they are saved, so these are only the ones from before that. */
     @Query("SELECT c FROM Comment c WHERE c.verifiedDate IS NULL AND c.id > :afterId ORDER BY c.id")
     List<Comment> findUnchecked(long afterId, Pageable pageable);
 
@@ -36,16 +36,19 @@ public interface CommentRepository extends CrudRepository<Comment, Long> {
     @Query("""
             SELECT COUNT(c) FROM Comment c
             WHERE c.post.authorId = :authorId AND c.post.published = true AND c.post.deleted = false
-            AND c.authorId <> :authorId
+            AND c.post.verified = true AND c.verified = true AND c.authorId <> :authorId
             """)
     long countFromOthersOnPostsOf(UUID authorId);
 
-    Page<Comment> findAllByPostId(Long postId, Pageable pageable);
+    /** Leaves out hidden comments of others. */
+    @Query("SELECT c FROM Comment c WHERE c.post.id = :postId AND (c.verified = true OR c.authorId = :viewerId)")
+    Page<Comment> findAllOnPost(long postId, UUID viewerId, Pageable pageable);
 
-    /** Leaves out posts without comments, drafts and deleted posts. */
+    /** Leaves out hidden comments, and posts that are hidden, deleted, drafts or without comments. */
     @Query("""
             SELECT new faang.school.postservice.dto.comment.CommentCountDto(c.post.id, COUNT(c)) FROM Comment c
             WHERE c.post.id IN (:postIds) AND c.post.published = true AND c.post.deleted = false
+            AND c.post.verified = true AND c.verified = true
             GROUP BY c.post.id
             """)
     List<CommentCountDto> countOnPosts(Collection<Long> postIds);

@@ -10,8 +10,10 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Repository
@@ -19,7 +21,7 @@ public interface PostRepository extends CrudRepository<Post, Long> {
 
     List<Post> findByAuthorId(UUID authorId);
 
-    long countByAuthorIdAndPublishedTrueAndDeletedFalse(UUID authorId);
+    long countByAuthorIdAndPublishedTrueAndDeletedFalseAndVerifiedTrue(UUID authorId);
 
     List<Post> findByProjectId(long projectId);
 
@@ -40,33 +42,39 @@ public interface PostRepository extends CrudRepository<Post, Long> {
 
     Page<Post> findByHashtagsContent(String content, Pageable pageable);
 
-    @Query("SELECT p FROM Post p WHERE p.verifiedDate = null OR p.updatedAt >= p.verifiedDate")
+    /** Posts are checked when they are saved, so these are only the ones from before that. */
+    @Query("SELECT p FROM Post p WHERE p.verifiedDate IS NULL")
     List<Post> findNotVerified();
 
     @Query("SELECT p FROM Post p WHERE p.id = :postId AND p.published = true AND p.deleted = false")
     Optional<Post> findPublishedAndNotDeletedBy(long postId);
 
     @Query("SELECT p FROM Post p WHERE p.authorId IN (:followeesIds) AND p.published = true AND p.deleted = false " +
-            "ORDER BY p.publishedAt DESC LIMIT :limit")
+            "AND p.verified = true ORDER BY p.publishedAt DESC LIMIT :limit")
     List<Post> findSortedPostsByAuthorIdsAndLimit(@Param("followeesIds") List<UUID> followeesIds,
                                                   @Param("limit") long limit);
 
     @Query("SELECT p FROM Post p WHERE p.authorId IN (:followees) AND p.deleted = false " +
-            "AND p.publishedAt < :lastPostDate ORDER BY p.publishedAt DESC LIMIT :limit")
+            "AND p.verified = true AND p.publishedAt < :lastPostDate ORDER BY p.publishedAt DESC LIMIT :limit")
     List<Post> findSortedPostsFromPostDateAndAuthorsLimit(@Param("followees") List<UUID> followees,
                                                           @Param("lastPostDate") LocalDateTime lastPostDate,
                                                           @Param("limit") int limit);
+
+    @Query("SELECT p.id FROM Post p WHERE p.id IN (:postIds) AND p.published = true AND p.deleted = false " +
+            "AND p.verified = true")
+    Set<Long> findIdsVisibleToEveryone(Collection<Long> postIds);
 
     @Query("UPDATE Post SET views = views + 1 WHERE id = :postId")
     @Modifying
     void incrementPostViewByPostId(@Param("postId") long postId);
 
-    /** Without drafts and deleted posts, the newest first. */
+    /** Without drafts, deleted posts and hidden posts of others, the newest first. */
     @Query(nativeQuery = true, value = """
             SELECT p.* FROM post p
             JOIN post_album pa ON pa.post_id = p.id
             WHERE pa.album_id = :albumId AND p.published AND NOT p.deleted
+            AND (p.verified OR p.author_id = :viewerId)
             ORDER BY p.published_at DESC, p.id DESC
             """)
-    List<Post> findAllInAlbum(long albumId);
+    List<Post> findAllInAlbum(long albumId, UUID viewerId);
 }

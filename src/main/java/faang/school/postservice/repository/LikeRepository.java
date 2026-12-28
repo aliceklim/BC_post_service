@@ -44,7 +44,7 @@ public interface LikeRepository extends CrudRepository<Like, Long> {
     @Query("""
             SELECT COUNT(l) FROM Like l
             WHERE l.post.authorId = :authorId AND l.post.published = true AND l.post.deleted = false
-            AND l.userId <> :authorId
+            AND l.post.verified = true AND l.userId <> :authorId
             """)
     long countFromOthersOnPostsOf(UUID authorId);
 
@@ -57,6 +57,7 @@ public interface LikeRepository extends CrudRepository<Like, Long> {
                        ROW_NUMBER() OVER (PARTITION BY l.post_id ORDER BY l.id DESC) AS "place"
                 FROM likes l
                 JOIN post p ON p.id = l.post_id AND p.published AND NOT p.deleted
+                    AND (p.verified OR p.author_id = :viewerId)
                 WHERE l.post_id IN (:ids)) latest
             WHERE "place" <= :limit
             ORDER BY "targetId", "place"
@@ -70,8 +71,9 @@ public interface LikeRepository extends CrudRepository<Like, Long> {
                        BOOL_OR(l.user_id = :viewerId) OVER (PARTITION BY l.comment_id) AS "likedByViewer",
                        ROW_NUMBER() OVER (PARTITION BY l.comment_id ORDER BY l.id DESC) AS "place"
                 FROM likes l
-                JOIN comment c ON c.id = l.comment_id
+                JOIN comment c ON c.id = l.comment_id AND (c.verified OR c.author_id = :viewerId)
                 JOIN post p ON p.id = c.post_id AND p.published AND NOT p.deleted
+                    AND (p.verified OR p.author_id = :viewerId)
                 WHERE l.comment_id IN (:ids)) latest
             WHERE "place" <= :limit
             ORDER BY "targetId", "place"

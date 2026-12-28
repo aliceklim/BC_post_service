@@ -47,7 +47,7 @@ public class ActivityPublisher {
 
     private long count(ActivityType type, UUID userId) {
         return switch (type) {
-            case POSTS_PUBLISHED -> postRepository.countByAuthorIdAndPublishedTrueAndDeletedFalse(userId);
+            case POSTS_PUBLISHED -> postRepository.countByAuthorIdAndPublishedTrueAndDeletedFalseAndVerifiedTrue(userId);
             case POST_LIKES -> likeRepository.countFromOthersOnPostsOf(userId);
             case POST_COMMENTS -> commentRepository.countFromOthersOnPostsOf(userId);
         };

@@ -1,5 +1,6 @@
 package faang.school.postservice.service;
 
+import faang.school.postservice.config.context.UserContext;
 import faang.school.postservice.corrector.TextGearsAPIService;
 import faang.school.postservice.dto.PostPair;
 import faang.school.postservice.dto.corrector.TextGearsResponse;
@@ -51,6 +52,7 @@ public class PostService {
     private final ModerationDictionary moderationDictionary;
     private final TextGearsAPIService textGearsAPIService;
     private final ApplicationEventPublisher events;
+    private final UserContext userContext;
 
     @Value("${post.moderation.scheduler.sublist-size}")
     private int sublistSize;
@@ -68,7 +70,9 @@ public class PostService {
                 .projectId(postDto.getProjectId())
                 .scheduledAt(postDto.getScheduledAt())
                 .build();
-        Post savedPost = postRepository.save(postMapper.toEntity(draft));
+        Post post = postMapper.toEntity(draft);
+        checkWords(post);
+        Post savedPost = postRepository.save(post);
         log.info("Draft post was created successfully, draftId={}", savedPost.getId());
         return postMapper.toDto(savedPost);
     }
@@ -88,10 +92,13 @@ public class PostService {
 
         post.setPublished(true);
         post.setPublishedAt(LocalDateTime.now());
-        publisherService.publishPostEventToRedis(post);
+        checkWords(post);
         log.info("PostId={} was published successfully", post.getId());
 
-        savePostAndAuthorToRedisAndSendEventToKafka(post);
+        if (!post.isHidden()) {
+            publisherService.publishPostEventToRedis(post);
+            savePostAndAuthorToRedisAndSendEventToKafka(post);
+        }
         events.publishEvent(new ActivityChanged(ActivityType.POSTS_PUBLISHED, post.getAuthorId()));
         return postMapper.toDto(post);
     }
@@ -108,13 +115,22 @@ public class PostService {
             post.setScheduledAt(updateScheduleAt);
         }
 
+        boolean wasHidden = post.isHidden();
         post.setContent(updatePost.getContent());
+        checkWords(post);
         post.setUpdatedAt(LocalDateTime.now());
         log.info("PostID: {} has been successfully updated ", postId);
 
         if (post.isDeleted()) {
             publishPostDeleteEventToKafka(post);
-        } else if (post.isPublished()) {
+        } else if (post.isPublished() && post.isHidden() != wasHidden) {
+            if (post.isHidden()) {
+                publishPostDeleteEventToKafka(post);
+            } else {
+                addToFeeds(post);
+            }
+            publishAllActivityChanged(post);
+        } else if (post.isPublished() && !post.isHidden()) {
             PostPair postPair = buildPostPair(postId, null);
             PostEvent event = buildPostEvent(Collections.emptyList(), postPair, EventAction.UPDATE);
 
@@ -141,9 +157,7 @@ public class PostService {
 
         publishPostDeleteEventToKafka(post);
         // Its likes and comments don't count any more either
-        for (ActivityType type : ActivityType.values()) {
-            events.publishEvent(new ActivityChanged(type, post.getAuthorId()));
-        }
+        publishAllActivityChanged(post);
 
         return postMapper.toDto(post);
     }
@@ -152,8 +166,8 @@ public class PostService {
     public PostDto getPostById(Long postId) {
         Post post = findPostBy(postId);
 
-        // Same answer as for a post that doesn't exist, so nobody can find out which drafts there are
-        if (post.isDeleted() || !post.isPublished()) {
+        // Same answer as for a post that doesn't exist, so nobody can find out about drafts and hidden posts
+        if (!post.isVisibleTo(userContext.getUserId())) {
             throw new EntityNotFoundException(String.format("PostID: %d, doesn't exist", postId));
         }
 
@@ -230,7 +244,7 @@ public class PostService {
     @Transactional(readOnly = true)
     public List<PostDto> getAllPostsByAuthorIdAndPublished(UUID authorId) {
         List<Post> userPosts = postRepository.findByAuthorId(authorId).stream()
-                .filter(post -> !post.isDeleted() && post.isPublished())
+                .filter(post -> post.isVisibleTo(userContext.getUserId()))
                 .sorted(Comparator.comparing(Post::getCreatedAt).reversed())
                 .peek(publisherService::publishPostEventToRedis)
                 .toList();
@@ -247,7 +261,7 @@ public class PostService {
     @Transactional(readOnly = true)
     public List<PostDto> getAllPostsByProjectIdAndPublished(Long projectId) {
         List<Post> userPosts = postRepository.findByProjectId(projectId).stream()
-                .filter(post -> !post.isDeleted() && post.isPublished())
+                .filter(post -> post.isVisibleTo(userContext.getUserId()))
                 .sorted(Comparator.comparing(Post::getCreatedAt).reversed())
                 .peek(publisherService::publishPostEventToRedis)
                 .toList();
@@ -364,10 +378,22 @@ public class PostService {
                 .orElseThrow(() -> new EntityNotFoundException(String.format("PostID: %d, doesn't exist", postId)));
     }
 
+    /** Also finds hidden posts of others, so use findVisiblePost for everything that users ask for. */
     @Transactional
     public Optional<Post> findAlreadyPublishedAndNotDeletedPost(long postId) {
         return postRepository.findPublishedAndNotDeletedBy(postId);
 
+    }
+
+    /** Finds published posts that the logged-in user may see. */
+    public Optional<Post> findVisiblePost(long postId) {
+        return postRepository.findById(postId).filter(post -> post.isVisibleTo(userContext.getUserId()));
+    }
+
+    /** Keeps the order. */
+    public List<Long> keepVisibleToEveryone(List<Long> postIds) {
+        Set<Long> visibleIds = postRepository.findIdsVisibleToEveryone(postIds);
+        return postIds.stream().filter(visibleIds::contains).toList();
     }
 
     private PostPair buildPostPair(long postId, LocalDateTime publishedAt) {
@@ -397,13 +423,30 @@ public class PostService {
 
     private void checkListForObsceneWords(List<Post> posts) {
         posts.forEach(post -> {
-            boolean checkResult = moderationDictionary.checkWordContent(post.getContent());
+            checkWords(post);
             log.info("PostId={} has been checked for obscene words", post.getId());
-            post.setVerified(!checkResult);
-            post.setVerifiedDate(LocalDateTime.now());
         });
 
         postRepository.saveAll(posts);
+    }
+
+    private void checkWords(Post post) {
+        post.setChecked(!moderationDictionary.checkWordContent(post.getContent()));
+    }
+
+    private void addToFeeds(Post post) {
+        redisCacheService.updateOrCachePost(post);
+        List<UUID> followerIds = redisCacheService.findUserBy(post.getAuthorId()).getFollowerIds();
+        if (followerIds != null) {
+            publishPostPublishOrDeleteEventToKafka(followerIds, buildPostPair(post.getId(), post.getPublishedAt()),
+                    EventAction.CREATE);
+        }
+    }
+
+    private void publishAllActivityChanged(Post post) {
+        for (ActivityType type : ActivityType.values()) {
+            events.publishEvent(new ActivityChanged(type, post.getAuthorId()));
+        }
     }
 
     public void incrementPostViewByPostId(long postId) {

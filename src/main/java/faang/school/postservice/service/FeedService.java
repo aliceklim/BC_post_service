@@ -398,10 +398,11 @@ public class FeedService {
 
                     return buildFeedFromDatabaseFromPostBy(postId, userId, maxRequiredAmount);
                 }
-                int startIndex = indexOfPost + 1;
-                int endIndex = Math.min(startIndex + responseFeedSize, amountOfPostsInRedis);
-
-                List<Long> nextTwentyPostsIds = postIds.subList(startIndex, endIndex);
+                // The feed in Redis can have posts that were hidden or deleted after it was saved
+                List<Long> nextTwentyPostsIds = postService
+                        .keepVisibleToEveryone(postIds.subList(indexOfPost + 1, amountOfPostsInRedis)).stream()
+                        .limit(responseFeedSize)
+                        .toList();
                 log.info("Found {} posts starting from the postID: {}", nextTwentyPostsIds.size(), postId);
 
                 List<RedisPost> responseList = nextTwentyPostsIds.stream()

@@ -61,7 +61,7 @@ class LikeServiceTest {
 
     @Test
     void likesPostAsLoggedInUserAndTellsAuthor() {
-        when(postService.findAlreadyPublishedAndNotDeletedPost(7)).thenReturn(Optional.of(postOf(BOB)));
+        when(postService.findVisiblePost(7)).thenReturn(Optional.of(postOf(BOB)));
         when(likeRepository.likePost(7, ALICE)).thenReturn(1);
         when(likeRepository.findLatestOfPosts(List.of(7L), ALICE, 5)).thenReturn(List.of(like(7, ALICE, 1, true)));
 
@@ -72,7 +72,7 @@ class LikeServiceTest {
 
     @Test
     void unlikingChangesTheAuthorsTotal() {
-        when(postService.findAlreadyPublishedAndNotDeletedPost(7)).thenReturn(Optional.of(postOf(BOB)));
+        when(postService.findVisiblePost(7)).thenReturn(Optional.of(postOf(BOB)));
 
         likeService.unlikePost(7);
 
@@ -82,7 +82,7 @@ class LikeServiceTest {
 
     @Test
     void likesCommentAndTellsItsAuthor() {
-        Comment comment = Comment.builder().id(3).authorId(BOB).post(postOf(ALICE)).build();
+        Comment comment = Comment.builder().id(3).authorId(BOB).post(postOf(ALICE)).verified(true).build();
         when(commentRepository.findById(3L)).thenReturn(Optional.of(comment));
         when(likeRepository.likeComment(3, ALICE)).thenReturn(1, 0);
 
@@ -130,7 +130,7 @@ class LikeServiceTest {
 
     @Test
     void tellsNobodyAboutRepeatedLike() {
-        when(postService.findAlreadyPublishedAndNotDeletedPost(7)).thenReturn(Optional.of(postOf(BOB)));
+        when(postService.findVisiblePost(7)).thenReturn(Optional.of(postOf(BOB)));
         when(likeRepository.likePost(7, ALICE)).thenReturn(0);
 
         likeService.likePost(7);
@@ -140,11 +140,20 @@ class LikeServiceTest {
 
     @Test
     void cannotLikeHiddenPostOrItsComments() {
-        Post deleted = Post.builder().published(true).deleted(true).build();
-        when(postService.findAlreadyPublishedAndNotDeletedPost(7)).thenReturn(Optional.empty());
+        Post deleted = Post.builder().published(true).verified(true).deleted(true).build();
+        when(postService.findVisiblePost(7)).thenReturn(Optional.empty());
         when(commentRepository.findById(3L)).thenReturn(Optional.of(Comment.builder().post(deleted).build()));
 
         assertThrows(EntityNotFoundException.class, () -> likeService.likePost(7));
+        assertThrows(EntityNotFoundException.class, () -> likeService.likeComment(3));
+        verifyNoInteractions(likeRepository);
+    }
+
+    @Test
+    void cannotLikeCommentWithForbiddenWord() {
+        Comment hidden = Comment.builder().id(3).authorId(BOB).post(postOf(ALICE)).build();
+        when(commentRepository.findById(3L)).thenReturn(Optional.of(hidden));
+
         assertThrows(EntityNotFoundException.class, () -> likeService.likeComment(3));
         verifyNoInteractions(likeRepository);
     }
@@ -165,7 +174,7 @@ class LikeServiceTest {
     }
 
     private Post postOf(UUID authorId) {
-        return Post.builder().id(7L).authorId(authorId).published(true).build();
+        return Post.builder().id(7L).authorId(authorId).published(true).verified(true).build();
     }
 
     private LatestLike like(long targetId, UUID userId, long total, boolean likedByViewer) {

@@ -180,9 +180,9 @@ class AlbumServiceTest {
         userContext.setUserId(BOB);
         when(postRepository.findPublishedAndNotDeletedBy(7)).thenReturn(post(7, BOB));
 
-        when(albumRepository.countPosts(List.of(1L))).thenReturn(List.of(size(1, 100)));
+        when(albumRepository.countPosts(List.of(1L), BOB)).thenReturn(List.of(size(1, 100)));
         service.addPost(1, 7);
-        when(albumRepository.countPosts(List.of(1L))).thenReturn(List.of(size(1, 101)));
+        when(albumRepository.countPosts(List.of(1L), BOB)).thenReturn(List.of(size(1, 101)));
         assertThrows(DataValidationException.class, () -> service.addPost(1, 7));
     }
 

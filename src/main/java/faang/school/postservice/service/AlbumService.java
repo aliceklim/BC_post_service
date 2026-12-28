@@ -59,7 +59,7 @@ public class AlbumService {
     @Transactional(readOnly = true)
     public List<PostDto> getPosts(long albumId) {
         findVisibleAlbum(albumId);
-        return postRepository.findAllInAlbum(albumId).stream().map(postMapper::toDto).toList();
+        return postRepository.findAllInAlbum(albumId, userContext.getUserId()).stream().map(postMapper::toDto).toList();
     }
 
     /** Which albums of the logged-in user have this post. */
@@ -177,7 +177,7 @@ public class AlbumService {
         if (albumIds.isEmpty()) {
             return Map.of();
         }
-        return albumRepository.countPosts(albumIds).stream()
+        return albumRepository.countPosts(albumIds, userContext.getUserId()).stream()
                 .collect(Collectors.toMap(AlbumSize::getAlbumId, AlbumSize::getPosts));
     }
 

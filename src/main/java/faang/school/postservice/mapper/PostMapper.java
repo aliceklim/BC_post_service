@@ -46,7 +46,7 @@ public interface PostMapper {
         if (comments == null) {
             return new ArrayList<>();
         }
-        return comments.stream().map(Comment::getId).toList();
+        return comments.stream().filter(comment -> !comment.isHidden()).map(Comment::getId).toList();
     }
 
     @Named(value = "toComments")

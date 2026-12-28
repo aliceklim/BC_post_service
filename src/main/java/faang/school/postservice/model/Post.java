@@ -95,6 +95,21 @@ public class Post {
     @Column(name = "verified", nullable = false)
     private boolean verified;
 
+    /** Saves the result of the check for forbidden words. */
+    public void setChecked(boolean isClean) {
+        verified = isClean;
+        verifiedDate = LocalDateTime.now();
+    }
+
+    /** Only the author sees a text with forbidden words. */
+    public boolean isHidden() {
+        return !verified;
+    }
+
+    public boolean isVisibleTo(UUID viewerId) {
+        return published && !deleted && (!isHidden() || (authorId != null && authorId.equals(viewerId)));
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
