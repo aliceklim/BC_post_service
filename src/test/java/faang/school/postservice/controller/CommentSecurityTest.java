@@ -5,6 +5,7 @@ import faang.school.postservice.config.context.UserContext;
 import faang.school.postservice.config.security.SecurityConfig;
 import faang.school.postservice.service.AlbumService;
 import faang.school.postservice.service.CommentService;
+import faang.school.postservice.service.picture.PostPictureService;
 import faang.school.postservice.validator.CommentValidator;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest({CommentController.class, AlbumController.class})
+@WebMvcTest({CommentController.class, AlbumController.class, PostPictureController.class})
 @Import({SecurityConfig.class, UserContext.class})
 @TestPropertySource(properties = "POST_SERVICE_CLIENT_SECRET=test")
 class CommentSecurityTest {
@@ -44,6 +45,8 @@ class CommentSecurityTest {
     private CommentValidator commentValidator;
     @MockBean
     private AlbumService albumService;
+    @MockBean
+    private PostPictureService pictureService;
     @MockBean
     private JwtDecoder decoder;
 
@@ -91,9 +94,27 @@ class CommentSecurityTest {
     }
 
     @Test
+    void picturesAreOnlyForLoggedInUsers() throws Exception {
+        String address = "/api/v1/posts/7/pictures";
+        mvc.perform(get(address + "/" + BOB)).andExpect(status().isUnauthorized());
+        mvc.perform(get(address + "/" + BOB).header(HttpHeaders.AUTHORIZATION, token("service")))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(pictureService);
+
+        mvc.perform(get(address + "/" + BOB).header(HttpHeaders.AUTHORIZATION, token("default")))
+                .andExpect(status().isOk());
+        mvc.perform(post(address).contentType(MediaType.IMAGE_PNG).header(HttpHeaders.AUTHORIZATION, token("default")))
+                .andExpect(status().isOk());
+        mvc.perform(post(address).contentType("image/svg+xml").header(HttpHeaders.AUTHORIZATION, token("default")))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(delete(address + "/" + BOB).header(HttpHeaders.AUTHORIZATION, token("default")))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void refusesAddressesTheAppDoesNotUse() throws Exception {
         for (String path : List.of("/api/v1/posts/author/" + BOB + "/all", "/api/v1/posts/drafts/projects/1",
-                "/api/v1/posts/all/hashtag/", "/api/v1/post/resource/1")) {
+                "/api/v1/posts/all/hashtag/")) {
             mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, token("default")))
                     .andExpect(status().isForbidden());
         }

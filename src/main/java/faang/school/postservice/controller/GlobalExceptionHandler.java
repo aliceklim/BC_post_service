@@ -4,6 +4,7 @@ import faang.school.postservice.exception.ActionNotPermittedException;
 import faang.school.postservice.exception.DataValidationException;
 import faang.school.postservice.exception.EntityNotFoundException;
 import faang.school.postservice.exception.ErrorResponse;
+import faang.school.postservice.exception.StorageException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -32,6 +33,13 @@ public class GlobalExceptionHandler {
     public ErrorResponse handleActionNotPermittedException(ActionNotPermittedException e) {
         log.warn("Action not permitted: {}", e.getMessage());
         return new ErrorResponse("Forbidden", e.getMessage());
+    }
+
+    @ExceptionHandler(StorageException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ErrorResponse handleStorageException(StorageException e) {
+        log.error("Picture storage error", e);
+        return new ErrorResponse("Service unavailable", e.getMessage());
     }
 
     @ExceptionHandler(RuntimeException.class)

@@ -25,3 +25,5 @@ databaseChangeLog:
       file: db/changelog/changeset/post_V012__comment_edited_at.sql
   - include:
       file: db/changelog/changeset/post_V013__show_unchecked_texts.sql
+  - include:
+      file: db/changelog/changeset/post_V014__post_pictures.sql

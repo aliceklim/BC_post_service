@@ -12,9 +12,11 @@ import faang.school.postservice.exception.EntityNotFoundException;
 import faang.school.postservice.mapper.redis.RedisPostMapper;
 import faang.school.postservice.mapper.redis.RedisUserMapper;
 import faang.school.postservice.model.Post;
+import faang.school.postservice.model.PostPicture;
 import faang.school.postservice.model.redis.RedisFeed;
 import faang.school.postservice.model.redis.RedisPost;
 import faang.school.postservice.model.redis.RedisUser;
+import faang.school.postservice.repository.PostPictureRepository;
 import faang.school.postservice.repository.redis.RedisFeedRepository;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +47,7 @@ public class FeedService {
     private final RedisUserMapper redisUserMapper;
     private final UserContext userContext;
     private final RedisKeyValueTemplate redisKeyValueTemplate;
+    private final PostPictureRepository pictureRepository;
 
     @Value("${spring.data.redis.util.response-size}")
     private int responseFeedSize;
@@ -507,6 +510,11 @@ public class FeedService {
     }
 
     private List<RedisPostDto> mapRedisPostToRedisPostDto(List<RedisPost> posts) {
+        // Not from Redis, because authors can change the pictures at any time
+        Map<Long, List<UUID>> pictureIds = pictureRepository
+                .findAllByPostIdInOrderByPlace(posts.stream().map(RedisPost::getPostId).toList()).stream()
+                .collect(Collectors.groupingBy(PostPicture::getPostId,
+                        Collectors.mapping(PostPicture::getId, Collectors.toList())));
         return posts.stream()
                 .map(redisPost -> {
                     RedisUser redisUser = redisCacheService.findOrCacheRedisUser(redisPost.getAuthorId());
@@ -514,6 +522,7 @@ public class FeedService {
 
                     RedisPostDto redisPostDto = redisPostMapper.toRedisPostDto(redisPost);
                     redisPostDto.setUserDto(dto);
+                    redisPostDto.setPictureIds(pictureIds.getOrDefault(redisPost.getPostId(), List.of()));
 
                     return redisPostDto;
                 })

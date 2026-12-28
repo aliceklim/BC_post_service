@@ -1,5 +1,7 @@
 package faang.school.postservice.service;
 
+import faang.school.postservice.model.PostPicture;
+import faang.school.postservice.repository.PostPictureRepository;
 import faang.school.postservice.config.context.UserContext;
 import faang.school.postservice.dto.PostPair;
 import faang.school.postservice.dto.post.RedisPostDto;
@@ -60,6 +62,8 @@ class FeedServiceTest {
     private UserContext userContext;
     @Mock
     private RedisKeyValueTemplate redisKeyValueTemplate;
+    @Mock
+    private PostPictureRepository pictureRepository;
     @InjectMocks
     private FeedService feedService;
 
@@ -69,7 +73,7 @@ class FeedServiceTest {
         ReflectionTestUtils.setField(feedService, "maxFeedInRedis", CACHE_SIZE);
         when(userContext.getUserId()).thenReturn(userId);
         lenient().when(redisPostMapper.toRedisPostDto(any())).thenAnswer(call -> new RedisPostDto(
-                ((RedisPost) call.getArgument(0)).getPostId(), null, null, null, null, null, null, null, null));
+                ((RedisPost) call.getArgument(0)).getPostId(), null, null, null, null, null, null, null, null, null));
     }
 
     @Test
@@ -107,6 +111,24 @@ class FeedServiceTest {
         // Post 2 was hidden after the feed was saved
         when(postService.keepVisibleToEveryone(List.of(2L, 1L))).thenReturn(List.of(1L));
         assertEquals(List.of(1L), feedIds(3L));
+    }
+
+    @Test
+    void showsPicturesInTheOrderTheyWereAdded() {
+        UUID first = new UUID(9L, 1L);
+        UUID second = new UUID(1L, 2L);
+        when(redisFeedRepository.findById(userId)).thenReturn(Optional.of(RedisFeed.builder().userId(userId)
+                .posts(new LinkedHashSet<>(List.of(new PostPair(3L, DATE), new PostPair(2L, DATE), new PostPair(1L, DATE))))
+                .build()));
+        when(postService.keepVisibleToEveryone(anyList())).thenAnswer(call -> call.getArgument(0));
+        when(postService.findRedisPostAndCacheIfNotExist(anyLong())).thenAnswer(call -> redisPost(call.getArgument(0)));
+        when(pictureRepository.findAllByPostIdInOrderByPlace(List.of(2L, 1L)))
+                .thenReturn(List.of(new PostPicture(first, 1), new PostPicture(second, 1)));
+
+        List<RedisPostDto> posts = feedService.getUserFeedBy(3L).getDtos();
+
+        assertEquals(List.of(List.of(), List.of(first, second)),
+                posts.stream().map(RedisPostDto::getPictureIds).toList());
     }
 
     private List<Long> feedIds(Long afterPostId) {

@@ -19,7 +19,7 @@ import java.util.Map;
 /**
  * Every request needs a valid login token from Keycloak.
  * Only the addresses listed here are open. Before you add one, check that it is safe:
- * the closed ones include project drafts, all posts of a user with drafts, and post files, which check nothing.
+ * the closed ones include project drafts and all posts of a user with drafts, which check nothing.
  */
 @Configuration
 public class SecurityConfig {
@@ -38,6 +38,7 @@ public class SecurityConfig {
                                 "/api/v1/feed",
                                 "/api/v1/posts/likes",
                                 "/api/v1/posts/*",
+                                "/api/v1/posts/*/pictures/*",
                                 "/api/v1/posts/drafts/users/*",
                                 "/api/v1/posts/all/author/*/published",
                                 "/api/v1/albums",
@@ -51,6 +52,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/posts/drafts",
                                 "/api/v1/posts/*/publish",
+                                "/api/v1/posts/*/pictures",
                                 "/api/v1/albums",
                                 "/api/v1/comments/new").hasRole("USER")
                         .requestMatchers(HttpMethod.PUT,
@@ -64,6 +66,7 @@ public class SecurityConfig {
                                 "/api/v1/comments/*/like").hasRole("USER")
                         .requestMatchers(HttpMethod.DELETE,
                                 "/api/v1/posts/*/like",
+                                "/api/v1/posts/*/pictures/*",
                                 "/api/v1/albums/*",
                                 "/api/v1/albums/*/posts/*",
                                 "/api/v1/albums/*/like",

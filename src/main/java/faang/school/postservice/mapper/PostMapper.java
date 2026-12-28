@@ -6,6 +6,7 @@ import faang.school.postservice.dto.post.RedisPostDto;
 import faang.school.postservice.model.Comment;
 import faang.school.postservice.model.Like;
 import faang.school.postservice.model.Post;
+import faang.school.postservice.model.PostPicture;
 import faang.school.postservice.model.ad.Ad;
 import org.mapstruct.InjectionStrategy;
 import org.mapstruct.Mapper;
@@ -15,6 +16,7 @@ import org.mapstruct.ReportingPolicy;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Mapper(componentModel = "spring", injectionStrategy = InjectionStrategy.FIELD,
         unmappedTargetPolicy = ReportingPolicy.IGNORE)
@@ -28,6 +30,7 @@ public interface PostMapper {
 
     @Mapping(target = "likesId", source = "likes", qualifiedByName = "toLikesId")
     @Mapping(target = "commentsId", source = "comments", qualifiedByName = "toCommentsId")
+    @Mapping(target = "pictureIds", source = "pictures", qualifiedByName = "toPictureIds")
     //@Mapping(target = "adId", source = "ad.id")
     PostDto toDto(Post post);
 
@@ -39,6 +42,11 @@ public interface PostMapper {
     @Named(value = "toAd")
     default Ad toAd(Long ad) {
         return Ad.builder().id(ad).build();
+    }
+
+    @Named(value = "toPictureIds")
+    default List<UUID> toPictureIds(List<PostPicture> pictures) {
+        return pictures == null ? List.of() : pictures.stream().map(PostPicture::getId).toList();
     }
 
     @Named(value = "toCommentsId")

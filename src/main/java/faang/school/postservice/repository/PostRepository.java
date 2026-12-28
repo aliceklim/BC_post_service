@@ -1,8 +1,10 @@
 package faang.school.postservice.repository;
 
 import faang.school.postservice.model.Post;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
@@ -45,6 +47,11 @@ public interface PostRepository extends CrudRepository<Post, Long> {
     /** Posts are checked when they are saved, so these are only the ones from before that. */
     @Query("SELECT p FROM Post p WHERE p.verifiedDate IS NULL")
     List<Post> findNotVerified();
+
+    /** Changes to the pictures of the same post wait for each other, so together they can't exceed the limit. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Post p WHERE p.id = :postId")
+    Optional<Post> findAndLock(long postId);
 
     @Query("SELECT p FROM Post p WHERE p.id = :postId AND p.published = true AND p.deleted = false")
     Optional<Post> findPublishedAndNotDeletedBy(long postId);

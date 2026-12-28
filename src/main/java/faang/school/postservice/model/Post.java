@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -85,8 +86,12 @@ public class Post {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
-    @OneToMany(mappedBy = "post")
-    private List<Resource> resources;
+    /** Only for reading. PostPictureService adds and deletes pictures. */
+    @OneToMany
+    @JoinColumn(name = "post_id", insertable = false, updatable = false)
+    @OrderBy("place")
+    @BatchSize(size = 100)
+    private List<PostPicture> pictures;
 
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "verified_date")
@@ -122,13 +127,13 @@ public class Post {
                 Objects.equals(hashtags, post.hashtags) &&
                 Objects.equals(ad, post.ad) && Objects.equals(publishedAt, post.publishedAt) &&
                 Objects.equals(scheduledAt, post.scheduledAt) && Objects.equals(createdAt, post.createdAt) &&
-                Objects.equals(updatedAt, post.updatedAt) && Objects.equals(resources, post.resources) &&
+                Objects.equals(updatedAt, post.updatedAt) && Objects.equals(pictures, post.pictures) &&
                 Objects.equals(verifiedDate, post.verifiedDate);
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(id, content, authorId, projectId, views, likes, comments, hashtags, ad, published,
-                corrected, publishedAt, scheduledAt, deleted, createdAt, updatedAt, resources, verifiedDate, verified);
+                corrected, publishedAt, scheduledAt, deleted, createdAt, updatedAt, pictures, verifiedDate, verified);
     }
 }

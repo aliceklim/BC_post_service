@@ -27,6 +27,7 @@ public class RedisPostDto implements Serializable {
     private RedisUserDto userDto;
     private Long postLikes;
     private List<RedisCommentDto> comments;
+    private List<UUID> pictureIds;
     @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
     private LocalDateTime publishedAt;
     @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")

@@ -27,6 +27,8 @@ public class PostDto {
     private Long projectId;
     private List<Long> likesId;
     private List<Long> commentsId;
+    /** In the order they were added. Changes only through the picture addresses. */
+    private List<UUID> pictureIds;
     private Long adId;
     private boolean published;
     private LocalDateTime publishedAt;

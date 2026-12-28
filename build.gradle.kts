@@ -36,9 +36,10 @@ dependencies {
     annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
 
     /**
-     * Amazon S3
+     * Pictures
      */
-    implementation("com.amazonaws:aws-java-sdk-s3:1.12.481")
+    implementation("io.minio:minio:8.5.4")
+    implementation("com.drewnoakes:metadata-extractor:2.19.0")
 
     /**
     * Database
